@@ -136,7 +136,7 @@ def browser_tests(address, password, evidence):
             p.get_by_role("button",name="确认保存").click()
             expect(p.get_by_text("合成山茶资料",exact=True)).to_be_visible()
             p.get_by_role("button",name="编辑此条记忆").click()
-            p.get_by_label("记忆内容", exact=True).fill("合成山茶资料修订")
+            p.get_by_role("dialog").locator("textarea[name=content]").fill("合成山茶资料修订")
             p.get_by_role("button",name="确认保存").click()
             expect(p.get_by_text("合成山茶资料修订",exact=True)).to_be_visible()
             with p.expect_download() as downloaded:
@@ -220,6 +220,11 @@ def browser_tests(address, password, evidence):
             assert not errors, errors
             passed("浏览器流程无未处理页面异常")
             mobile.close()
+        except Exception:
+            shot("failed")
+            print("Page errors:", errors, flush=True)
+            print(p.locator("dialog").count(), flush=True)
+            raise
         finally:
             context.close()
             browser.close()
