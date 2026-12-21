@@ -1,0 +1,6 @@
+services:
+  api:
+    extends: {file: ./deploy/app.yml, service: api}
+    ports: ["${ECO_BIND:-127.0.0.1}:${ECO_PORT:-8780}:8780"]
+secrets:
+  queue_key: {file: "${ECO_SECRETS_DIR:?set ECO_SECRETS_DIR}/queue_key"}

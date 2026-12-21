@@ -1,0 +1,15 @@
+{
+  "release": "1.0.0-rc.1",
+  "channel": "candidate",
+  "api": 1,
+  "control_schema": 1,
+  "data_backup_format": 1,
+  "compatible_api_majors": [1],
+  "images": {
+    "python": "python:3.12.12-slim-bookworm@sha256:593bd06efe90efa80dc4eee3948be7c0fde4134606dd40d8dd8dbcade98e669c",
+    "dotnet_build": "mcr.microsoft.com/dotnet/sdk:8.0.428-bookworm-slim@sha256:1b955f179b02df4f0eb5fadedaa898cbe44d620a64aab52eec72c8e91d1355b5",
+    "postgres": "postgres:16.11-bookworm@sha256:a2420e9555e2224583fe84d0bb3f0b967e69354ae3a0be55a9c14e251388c4eb",
+    "caddy": "caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d"
+  },
+  "retention": {"daily": 7, "weekly": 4, "monthly": 6}
+}

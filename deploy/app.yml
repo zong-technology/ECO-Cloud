@@ -1,0 +1,36 @@
+services:
+  api:
+    image: ${ECO_IMAGE:-eco-cloud:1.0.0-rc.1}
+    user: "${ECO_CONTAINER_USER:-1000:1000}"
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=48m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    environment:
+      ECO_DATA_DIR: /data
+      ECO_STORAGE_MODE: ${ECO_STORAGE_MODE:-local}
+      ECO_QUEUE_ENABLED: ${ECO_QUEUE_ENABLED:-false}
+      ECO_QUEUE_KEY_FILE: /run/secrets/queue_key
+    env_file:
+      - path: ${ECO_SERVICE_ENV:-./.env.service.local}
+        required: false
+    volumes:
+      - type: bind
+        source: ${ECO_HOST_DATA:?set ECO_HOST_DATA}
+        target: /data
+        bind: {create_host_path: false}
+    secrets: [queue_key]
+    healthcheck:
+      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://127.0.0.1:8780/api/v1/health',timeout=3).close()"]
+      interval: 25s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    mem_limit: ${ECO_APP_MEMORY:-512m}
+    pids_limit: 96
+secrets:
+  queue_key:
+    file: ${ECO_SECRETS_DIR:?set ECO_SECRETS_DIR}/queue_key

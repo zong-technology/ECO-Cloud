@@ -1,0 +1,1 @@
+{"compilerOptions":{"target":"ES2022","module":"ESNext","lib":["ES2023","DOM","DOM.Iterable"],"moduleResolution":"Bundler","isolatedModules":true,"allowJs":true,"skipLibCheck":true,"jsx":"react-jsx","noEmit":true,"strict":true,"noUncheckedIndexedAccess":false,"baseUrl":".","paths":{"@ui":["./src/ui"]}},"include":["src","eco-web","deskbox-web","admin-web"]}

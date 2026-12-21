@@ -1,0 +1,7 @@
+[Unit]
+Description=ECO Cloud managed backup (%i)
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/eco-cloud/backup.env
+ExecStart=/bin/sh -eu -c 'exec "$ECO_SOURCE/scripts/backup.sh" --instance "$ECO_INSTANCE" --store "$ECO_BACKUP_STORE" --tier "$1"' sh %i
+UMask=0077

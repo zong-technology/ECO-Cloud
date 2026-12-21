@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import os
 import sqlite3
 from contextlib import closing, contextmanager
@@ -33,10 +32,20 @@ class Input(BaseModel):
 
 @dataclass
 class Config:
-    data_dir: Path = field(default_factory=lambda: Path(os.environ.get("ECO_DATA_DIR", "./state")))
-    storage_mode: str = field(default_factory=lambda: os.getenv("ECO_STORAGE_MODE", "local"))
-    database_url: str | None = field(default_factory=lambda: os.getenv("DATABASE_URL") or None)
-    queue_enabled: bool = field(default_factory=lambda: os.getenv("ECO_QUEUE_ENABLED", "false").lower() in {"true","1"})
+    data_dir: Path = field(
+        default_factory=lambda: Path(os.environ.get("ECO_DATA_DIR", "./state"))
+    )
+    storage_mode: str = field(
+        default_factory=lambda: os.getenv("ECO_STORAGE_MODE", "local")
+    )
+    database_url: str | None = field(
+        default_factory=lambda: os.getenv("DATABASE_URL") or None
+    )
+    queue_enabled: bool = field(
+        default_factory=lambda: (
+            os.getenv("ECO_QUEUE_ENABLED", "false").lower() in {"true", "1"}
+        )
+    )
     max_body: int = 6 * 1024 * 1024
     rate_limit: int = 240
     max_concurrency: int = 32
@@ -74,20 +83,30 @@ def init_control(config):
         db.execute("PRAGMA journal_mode=WAL")
         if version == 0:
             schema = (ROOT / "database/migrations/control_001.sql").read_text()
-            db.executescript("BEGIN IMMEDIATE;\n" + schema + "\nPRAGMA user_version=1; COMMIT;")
+            db.executescript(
+                "BEGIN IMMEDIATE;\n" + schema + "\nPRAGMA user_version=1; COMMIT;"
+            )
     if os.name == "posix":
         (config.data_dir / "control.sqlite3").chmod(0o600)
 
 
 def audit(db, action, owner=None, target=None, request_id=None, status=200):
-    row = db.execute("INSERT INTO audit(at,owner_id,action,target,request_id,status) VALUES(?,?,?,?,?,?)",
-                     (now(), owner, action, target, request_id, status))
+    row = db.execute(
+        "INSERT INTO audit(at,owner_id,action,target,request_id,status) VALUES(?,?,?,?,?,?)",
+        (now(), owner, action, target, request_id, status),
+    )
     if row.lastrowid % 128 == 0:
         db.execute("DELETE FROM audit WHERE seq<=?", (row.lastrowid - 20000,))
 
 
 def publish(request, owner_id, topic, record_id=None):
-    event = {"version": 1, "event_id": uuid4().hex, "type": topic, "id": record_id, "at": now()}
+    event = {
+        "version": 1,
+        "event_id": uuid4().hex,
+        "type": topic,
+        "id": record_id,
+        "at": now(),
+    }
     for channel in tuple(request.app.state.listeners.get(owner_id, ())):
         if channel.full():
             channel.get_nowait()

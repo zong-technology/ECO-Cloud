@@ -1,0 +1,24 @@
+{
+    email {$TLS_EMAIL}
+    admin off
+}
+(shared) {
+    header Strict-Transport-Security "max-age=31536000"
+    header X-Content-Type-Options nosniff
+    reverse_proxy api:8780
+}
+{$ECO_DOMAIN} {
+    redir / /eco 302
+    import shared
+}
+{$DESKBOX_DOMAIN} {
+    redir / /deskbox 302
+    import shared
+}
+{$ADMIN_DOMAIN} {
+    redir / /admin 302
+    import shared
+}
+{$API_DOMAIN}, {$DEVICE_DOMAIN} {
+    import shared
+}

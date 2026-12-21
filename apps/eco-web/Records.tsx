@@ -1,0 +1,49 @@
+import { useState } from 'react';
+import { BellRing, BookOpen, CalendarClock, Check, CheckCircle2, Circle, Download, FileText, Inbox, ListChecks, Pencil, Plus, Save, Trash2 } from 'lucide-react';
+import { api, dateTime, download, explain, mutation, useQuery, type DataRow,type List } from '../src/api';
+import { Empty, EntryForm, ErrorLine, Heading, Modal, Panel, QueryBox, Read, type Field } from '../src/ui';
+
+type Memory={type:string;content:string;permission_scope:string;tags?:string[];importance?:number;source?:string;expires_at?:string};
+type Task={title:string;completed?:boolean;notes?:string;due_on?:string;remind_at?:string;repeat?:string;timezone?:string;enabled?:boolean};
+const types:[string,string][]=[['long_term','长期记忆'],['preference','用户偏好'],['knowledge','知识资料'],['life_event','生活事件'],['session','会话记忆'],['schedule','日程'],['task','任务记录'],['project','关联项目'],['device','设备交互']];
+export function Memories({token,knowledge=false}:{token:string;knowledge?:boolean}){
+  const [search,setSearch]=useState(''),[filter,setFilter]=useState(''),[entry,setEntry]=useState<DataRow<Memory>|'new'|null>(null),[deleting,setDeleting]=useState<DataRow<Memory>|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+  const path='/eco/memory',params=new URLSearchParams();
+  if(search.trim())params.set('q',search.trim());if(knowledge||filter)params.set('type',knowledge?'knowledge':filter);
+  const records=useQuery<List<DataRow<Memory>>>(path+'?'+params,token);
+  const fields:Field[]=[{key:'content',label:knowledge?'资料内容':'记忆内容',type:'area',required:true,max:1200},
+    ...(knowledge||entry!=='new'?[]:[{key:'type',label:'记忆类型',type:'select' as const,options:types}]),
+    ...(!knowledge&&entry==='new'?[{key:'project_ref',label:'关联项目编号',hint:'工程项目记忆需要已获授权的项目 ID'}]:[]),
+    ...(!knowledge?[{key:'expires_at',label:'过期时间（短期会话必填）',type:'datetime-local' as const}]:[]),
+    {key:'tags',label:'标签',hint:'多个标签用逗号分隔',max:240},
+    {key:'permission_scope',label:'对模型的可见范围',type:'select',options:[['private','仅自己可见'],['model_context','本轮授权时可作为模型上下文']]}];
+  async function remove(){if(!deleting)return;setBusy(true);try{await mutation(path+'/'+deleting.id+'?revision='+deleting.revision+'&confirm=true',token,'DELETE');setDeleting(null);records.reload();}catch(e){setError(explain(e));}finally{setBusy(false);}}
+  async function exportItems(){setError('');try{const r=await fetch('/api/v1/eco/memory/export',{headers:{Authorization:'Bearer '+token},cache:'no-store'});if(!r.ok)throw Error('记忆导出失败 · HTTP '+r.status);download(await r.blob(),'eco-memory.ndjson');}catch(e){setError(explain(e));}}
+  const title=knowledge?'知识库':'长期记忆';
+  return <><Heading title={title} description={knowledge?'保存可检索的知识，按需引用到对话。':'查看来源、管理内容，并决定哪些记忆可以用于模型上下文。'} action={<button className="primary" onClick={()=>setEntry('new')}><Plus size={16}/>{knowledge?'添加资料':'新增记忆'}</button>}/>
+  <div className="toolbar"><QueryBox value={search} setValue={setSearch} placeholder={knowledge?'检索知识资料':'搜索记忆内容'}/>{!knowledge&&<select aria-label="筛选记忆类型" value={filter} onChange={e=>setFilter(e.target.value)}><option value="">全部类型</option>{types.map(([id,n])=><option key={id} value={id}>{n}</option>)}</select>}<button className="quiet" onClick={exportItems}><Download size={16}/>导出全部记忆</button></div><ErrorLine text={error}/>
+  <Read query={records}>{({items})=>items.length?<div className={knowledge?'notes-grid':'memory-list'}>{items.map(row=><article className="note" key={row.id}><header><span className="pill">{types.find(([id])=>id===row.data.type)?.[1]??row.data.type}</span><small>{dateTime(row.updated_at)} · r{row.revision}</small></header><p>{row.data.content}</p><footer><span>{row.data.permission_scope==='model_context'?'可授权给模型':'仅自己可见'} {row.data.tags?.map(t=>'#'+t).join(' ')}</span><button className="icon-button" aria-label="编辑此条记忆" onClick={()=>setEntry(row)}><Pencil size={16}/></button><button className="icon-button" aria-label="删除此条记忆" onClick={()=>{setDeleting(row);setError('');}}><Trash2 size={16}/></button></footer></article>)}</div>:<Empty icon={knowledge?BookOpen:Inbox}>{search?'没有匹配的内容。':knowledge?'知识库暂时为空，可添加第一条资料。':'尚无记忆，可手动保存并选择访问范围。'}</Empty>}</Read>
+  {entry&&<Modal title={entry==='new'?(knowledge?'添加知识资料':'新增记忆'):'编辑内容'} close={()=>setEntry(null)}><EntryForm fields={fields} initial={entry==='new'?{}:{...Object.fromEntries(Object.entries(entry.data).filter(([,v])=>typeof v==='string')),tags:entry.data.tags?.join(', ')??''}} label="确认保存" onSave={async v=>{
+    const value={content:v.content,permission_scope:v.permission_scope,tags:v.tags.split(/[,，]/).map(t=>t.trim()).filter(Boolean),...(v.expires_at?{expires_at:new Date(v.expires_at).toISOString()}:{})};
+    await mutation(entry==='new'?path:path+'/'+entry.id,token,entry==='new'?'POST':'PATCH',entry==='new'?{...value,type:knowledge?'knowledge':v.type,project_ref:v.project_ref||undefined,confirmed:true}:{...value,revision:entry.revision});setEntry(null);records.reload();}}/></Modal>}
+  {deleting&&<Modal title="永久删除此条内容" close={()=>setDeleting(null)}><blockquote>{deleting.data.content}</blockquote><p>删除后将从当前记忆库移除。</p><ErrorLine text={error}/><button className="danger" disabled={busy} onClick={remove}>确认永久删除</button></Modal>}</>
+}
+export function Tasks({token,reminders=false}:{token:string;reminders?:boolean}){
+  const path=reminders?'/eco/reminders':'/eco/tasks';
+  const list=useQuery<List<DataRow<Task>>>(path,token),[edit,setEdit]=useState<DataRow<Task>|'new'|null>(null),[err,setErr]=useState(''),[pending,setPending]=useState(''),[filter,setFilter]=useState('all'),[remove,setRemove]=useState<DataRow<Task>|null>(null);
+  const notifications=useQuery<List<Record<string,unknown>>>(reminders?'/notifications':null,token);
+  const f:Field[]=[{key:'title',label:reminders?'提醒标题':'任务标题',required:true,max:160}];
+  if(reminders)f.push({key:'remind_at',label:'提醒时间（当前时区）',type:'datetime-local',required:true},{key:'repeat',label:'重复',type:'select',options:[['','仅一次'],['daily','每天'],['weekly','每周']]});
+  else f.push({key:'notes',label:'备注',type:'area',max:2000},{key:'due_on',label:'截止日期',type:'date'});
+  async function toggle(row:DataRow<Task>){setPending(row.id);setErr('');try{await mutation(path+'/'+row.id,token,'PATCH',{revision:row.revision,completed:!row.data.completed});list.reload();}catch(e){setErr(explain(e));}finally{setPending('');}}
+  function formDefaults(row:DataRow<Task>):Record<string,string>{const d=row.data,ts=d.remind_at?new Date(d.remind_at):null;return {title:d.title,notes:d.notes??'',due_on:d.due_on??'',repeat:d.repeat??'',remind_at:ts?new Date(+ts-ts.getTimezoneOffset()*60000).toISOString().slice(0,16):''};}
+  const title=reminders?'日程提醒':'生活任务';
+  return <><Heading title={title} description={reminders?'按本地时间安排单次或周期提醒。':'为生活待办设置日期，跟踪完成状态。'} action={<button className="primary" onClick={()=>setEdit('new')}><Plus size={16}/>{reminders?'添加提醒':'新建任务'}</button>}/>
+   {!reminders&&<div className="segmented">{[['all','全部'],['open','待办'],['done','已完成']].map(([id,label])=><button key={id} aria-pressed={filter===id} onClick={()=>setFilter(id)}>{label}</button>)}</div>}<ErrorLine text={err}/>
+   <Panel title={reminders?'提醒安排':'任务清单'}><Read query={list}>{({items})=>{const rows=items.filter(i=>reminders||filter==='all'||(filter==='done')===!!i.data.completed);return rows.length?<ul className="rows">{rows.map(row=><li key={row.id} className={row.data.completed?'completed':''}>{reminders?<span className="row-icon"><CalendarClock size={20}/></span>:<button className="icon-button check" aria-label={row.data.completed?'重开任务':'完成任务'} disabled={pending===row.id} onClick={()=>toggle(row)}>{row.data.completed?<CheckCircle2 size={22}/>:<Circle size={22}/>}</button>}<div><strong>{row.data.title}</strong><small>{reminders?(dateTime(row.data.remind_at)+' · '+({daily:'每天',weekly:'每周'}[row.data.repeat??'']??'单次')):(row.data.notes||row.data.due_on||'未设截止日期')}</small></div><button className="icon-button" aria-label="编辑事项" onClick={()=>setEdit(row)}><Pencil size={16}/></button><button className="icon-button" aria-label="删除事项" onClick={()=>setRemove(row)}><Trash2 size={16}/></button></li>)}</ul>:<Empty icon={reminders?BellRing:ListChecks}>{reminders?'没有已安排的提醒。':'此列表暂无任务。'}</Empty>;}}</Read></Panel>
+   {reminders&&<Panel title="到期待确认"><Read query={notifications}>{({items})=>items.length?<ul className="rows">{items.map((item,i)=><li key={String(item.id??i)}><BellRing size={16}/><div><strong>{String(item.title??(item.data as Task)?.title??'到期提醒')}</strong><small>{String(item.occurrence_id??'')}</small></div><button className="quiet" onClick={async()=>{try{await mutation('/notifications/'+item.id+'/ack',token,'POST',{revision:item.revision,occurrence_id:item.occurrence_id});notifications.reload();}catch(e){setErr(explain(e));}}}>确认</button></li>)}</ul>:<Empty icon={BellRing}>没有到期通知。</Empty>}</Read></Panel>}
+   {edit&&<Modal title={edit==='new'?(reminders?'添加提醒':'新建任务'):'编辑事项'} close={()=>setEdit(null)}><EntryForm fields={f} initial={edit==='new'?{}:formDefaults(edit)} label="保存事项" onSave={async v=>{
+     const data=reminders?{title:v.title,remind_at:new Date(v.remind_at).toISOString(),repeat:v.repeat||null,timezone:v.repeat?Intl.DateTimeFormat().resolvedOptions().timeZone:undefined}:{title:v.title,notes:v.notes,due_on:v.due_on||null};
+     await mutation(edit==='new'?path:path+'/'+edit.id,token,edit==='new'?'POST':'PATCH',edit==='new'?data:{...data,revision:edit.revision});setEdit(null);list.reload();notifications.reload();}}/></Modal>}
+   {remove&&<Modal title="删除这项记录" close={()=>setRemove(null)}><p>{remove.data.title}</p><ErrorLine text={err}/><button className="danger" disabled={!!pending} onClick={async()=>{setPending(remove.id);try{await mutation(path+'/'+remove.id+'?revision='+remove.revision+'&confirm=true',token,'DELETE');setRemove(null);list.reload();}catch(e){setErr(explain(e));}finally{setPending('');}}}>确认删除</button></Modal>}</>
+}

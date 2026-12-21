@@ -15,15 +15,21 @@ def main():
     config = Config()
     init_control(config)
     with control(config) as db:
-        if db.execute("SELECT 1 FROM users WHERE role='admin' AND enabled=1").fetchone():
+        if db.execute(
+            "SELECT 1 FROM users WHERE role='admin' AND enabled=1"
+        ).fetchone():
             print("已有管理员，无需再次初始化")
             return
     key_file = os.getenv("ECO_BOOTSTRAP_PASSWORD_FILE")
-    password = Path(key_file).read_text().rstrip("\r\n") if key_file else getpass.getpass("管理员密码（至少 12 字符）: ")
+    password = (
+        Path(key_file).read_text().rstrip("\r\n")
+        if key_file
+        else getpass.getpass("管理员密码（至少 12 字符）: ")
+    )
     try:
         create_user(config, args.username, password, "admin")
     except ApiError as exc:
-        parser.exit(1,exc.message+"\n")
+        parser.exit(1, exc.message + "\n")
     print("已建立管理员")
 
 
