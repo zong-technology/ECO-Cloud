@@ -131,10 +131,16 @@ class Instance:
             p = psutil.Process(known["pid"])
             if abs(p.create_time() - known["created"]) > 0.01 or p.status() == psutil.STATUS_ZOMBIE:
                 return None
-            if (p.cwd() != self.state["code"] or "backend.main:app" not in p.cmdline()
-                    or p.environ().get("ECO_DATA_DIR") != str(self.data)):
-                raise OpsError("无法验证服务进程归属")
-            return p
+            for _ in range(10):
+                if (Path(p.cwd()).resolve() == self.code.resolve()
+                        and "backend.main:app" in p.cmdline()
+                        and p.environ().get("ECO_DATA_DIR") == str(self.data)):
+                    return p
+                # 新启动的 Python 进程尚可能处于 exec 前后的切换。
+                if time.time() - known["created"] > 2:
+                    break
+                time.sleep(0.05)
+            raise OpsError("无法验证服务进程归属")
         except psutil.NoSuchProcess:
             return None
 

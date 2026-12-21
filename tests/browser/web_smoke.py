@@ -191,7 +191,7 @@ def browser_tests(address, password, evidence):
             p.get_by_label("项目名称", exact=True).fill("合成工程工作区")
             p.get_by_label("项目说明", exact=True).fill("浏览器验收工程")
             p.get_by_role("button", name="保存项目", exact=True).click()
-            expect(p.get_by_text("合成工程工作区", exact=True).first).to_be_visible()
+            expect(p.get_by_role("button", name="编辑项目 合成工程工作区", exact=True)).to_be_visible()
             passed("DeskBox 创建并读回真实项目")
             p.get_by_role("button",name="DeskBox 工程工作台",exact=True).click()
             p.get_by_role("button",name="Cloud 运维管理",exact=True).click()
