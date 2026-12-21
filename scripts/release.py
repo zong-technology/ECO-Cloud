@@ -11,6 +11,8 @@ import tarfile
 import tempfile
 from pathlib import Path
 
+sys.dont_write_bytecode = True
+
 from backup_core import OpsError, digest, encoded, payload_paths, private_write, safe_name, separate
 
 ROOT = Path(__file__).resolve().parents[1]

@@ -20,6 +20,9 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.request import urlopen
 
+# 运维入口也从签名的发行目录直接执行。导入不能改变该目录的清单。
+sys.dont_write_bytecode = True
+
 from backup_core import (OpsError, TIERS, digest, check_space, create_backup, encoded, inventory, now,
                          payload_paths, private_write, replicate, restore_backup, retention,
                          safe_name, separate, verify_backup)
