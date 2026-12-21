@@ -255,7 +255,10 @@ def check_port(address, port):
         raise OpsError("端口越界")
     with socket.socket(socket.AF_INET6 if ":" in address else socket.AF_INET) as sock:
         try:
+            if os.name == "posix":
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             sock.bind((address, port))
+            sock.listen(1)
         except OSError as err:
             raise OpsError(f"配置端口 {port} 已占用或无权限") from err
 
