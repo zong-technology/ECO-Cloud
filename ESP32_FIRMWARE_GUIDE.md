@@ -35,3 +35,5 @@ python -m unittest tests.test_intelligence_firmware -v
 ## 验证范围
 
 主机 C++ 回归覆盖播放缓冲、序号、限幅、未知引脚与默认能力关闭。独立 Python 模拟器通过实际环回网络验证音/像协议。主机回归、服务端模拟、交叉编译与真实板级通电验收分别列入 [测试报告](TEST_REPORT.md)。
+
+PlatformIO 的 ESP32-S3 目标已交叉编译通过。espressif32 6.10.0 构建报告程序段 883453 字节、静态 RAM 74316 字节。用于编译的分区目标与实际设备分区仍须独立核实。

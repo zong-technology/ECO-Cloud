@@ -41,6 +41,15 @@ Windows 停止、备份等入口用 `.\.venv\Scripts\python.exe scripts/ops.py s
 
 `scripts/stop.sh` 仅停止已登记的 Compose 项目。脚本不调用 down -v 或 prune。端口、目录、版本不符时会报错。成功操作的 JSON 回执写在终端与实例 logs 目录，失败写 stderr。安装环境未满足时应保留诊断信息，修正后用原参数重试。
 
+### 存储开销较高的 Docker 环境
+
+Linux x86_64 可以用已安装的 .NET SDK 8.0.428 在宿主编译 Reader，再由同一个 Dockerfile 打包应用和独立运行时。镜像命名使用待部署的同一 Git 提交。若已解包发行的 Python 离线轮包，可通过 ECO_WHEELHOUSE 提供目录，构建保持证书校验及哈希约束。
+
+```sh
+IMAGE="eco-cloud:$(cat VERSION)-$(git rev-parse --short=12 HEAD)"
+ECO_WHEELHOUSE=/path/to/offline/wheels ./scripts/build-image.sh "$IMAGE"
+```
+
 ## 从发行包安装
 
 对发行目录使用独立传递的 Ed25519 公钥。签名检查及 SHA-256 列表覆盖源码、部署材料及所选离线资源。源码归档保留原始 commit。安装脚本位于发行包内 source/ECO-Cloud/scripts。

@@ -347,6 +347,21 @@ def prepare_image(instance, release=None, offline=False):
                     run(["docker", "pull", ref])
 
 
+def writable_container_user(image, directory, candidates):
+    probe = ("from pathlib import Path; p = Path('/data/.write-probe'); "
+             "p.touch(exist_ok=False); p.unlink()")
+    for user in candidates:
+        result = subprocess.run(
+            ["docker", "run", "--rm", "--network", "none", "--cap-drop", "ALL",
+             "--security-opt", "no-new-privileges", "--read-only", "--user", user,
+             "--mount", "type=bind,src=" + str(directory) + ",dst=/data",
+             "--entrypoint", "python", image, "-c", probe],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if result.returncode == 0:
+            return user
+    raise OpsError("容器用户无法写入实例私有数据目录，请核对 Docker 的 UID 映射")
+
+
 def install(args):
     root = args.instance.resolve()
     if (root / "instance.json").is_file():
@@ -379,11 +394,12 @@ def install(args):
                 # 挂载到容器后 postgres UID 需读；宿主父目录为 0700。
                 destination.chmod(0o444)
         user = str(os.getuid()) + ":" + str(os.getgid()) if os.name == "posix" else "1000:1000"
+        container_users = [user]
         if args.engine != "native":
             need("docker")
             security = run(["docker", "info", "--format", "{{json .SecurityOptions}}"], capture_output=True, text=True)
             if "rootless" in security.stdout:
-                user = "0:0"
+                container_users.append("0:0")
         state = dict(source, mode=args.mode, engine=args.engine, admin=args.username,
                      project="ecocloud-" + uuid.uuid4().hex[:12], python=str(args.python.absolute()),
                      container_user=user, data=str(root / "data/initial"), pg=str(root / "postgres/initial"))
@@ -395,6 +411,8 @@ def install(args):
             check_port(staged.settings.get("ECO_BIND", "127.0.0.1"), staged.port)
         check_space(stage, 1024 * 1024)
         prepare_image(staged, args.release, args.offline)
+        if not staged.native:
+            state["container_user"] = writable_container_user(state["image"], staged.data, container_users)
         state["code"] = str(root / "revisions" / state["commit"])
         private_write(stage / "instance.json", encoded(state))
         # 根内锁文件保持在原处，崩溃前留下分段可识别，核心记录最后发布。
