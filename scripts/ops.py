@@ -202,14 +202,15 @@ class Instance:
 
     def stop(self, only_writer=False):
         if self.native:
-            import psutil
             process = self.process()
             if process:
                 process.terminate()
-                try:
-                    process.wait(15)
-                except psutil.TimeoutExpired as err:
-                    raise OpsError("服务未在 15 秒内退出，保留数据和进程供检查") from err
+                deadline = time.monotonic() + 15
+                while self.process() is not None:
+                    if time.monotonic() >= deadline:
+                        raise OpsError("服务未在 15 秒内退出，保留数据和进程供检查")
+                    time.sleep(0.1)
+            (self.root / "process.json").unlink(missing_ok=True)
             return
         self.compose("stop", "--timeout", "20", *([self.unit] if only_writer else []))
 
