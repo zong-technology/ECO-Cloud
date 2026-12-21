@@ -10,7 +10,7 @@ python scripts/release.py --output "$OUT" --ref HEAD \
   --wheelhouse "$WHEELS" --sign-key "$RELEASE_KEY" --archive
 ```
 
-要获得容器离线恢复能力，源机先完成对应模式的 Docker 安装，再向发行命令追加多个 --image。应用镜像名在实例 instance.json 中为 eco-cloud:版本-commit前12位，NAS 或云模式另需归档 deployment.json 锁定的 PostgreSQL 或 Caddy 镜像。offline/images.tar 保存镜像层，release.json 记录镜像 ID。目标机 --offline 要求本地归档和版本匹配。原生环境可用已备份的 wheels 完成无网 pip 安装。数字签名验证用独立可信渠道保存的公钥。无签名源码只能作为开发基线使用。发行库的上游快照保留 SHA、标签及排除清单。整部 Git 历史可另用已审查的 git bundle 归档，源码包默认仅含固定快照。
+要获得容器离线恢复能力，源机先完成对应模式的 Docker 安装，再向发行命令追加多个 --image。应用镜像名在实例 instance.json 中为 eco-cloud:版本-commit前12位，NAS 或云模式另需归档 deployment.json 锁定的 PostgreSQL 或 Caddy 镜像。offline/images.tar.gz 保存镜像层，release.json 记录镜像 ID。安装器兼容较早的 images.tar。目标机 --offline 要求本地归档和版本匹配。原生环境可用已备份的 wheels 完成无网 pip 安装。数字签名验证用独立可信渠道保存的公钥。无签名源码只能作为开发基线使用。发行库的上游快照保留 SHA、标签及排除清单。整部 Git 历史可另用已审查的 git bundle 归档，源码包默认仅含固定快照。
 
 ## 流程
 

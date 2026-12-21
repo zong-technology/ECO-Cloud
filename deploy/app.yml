@@ -1,6 +1,6 @@
 services:
   api:
-    image: ${ECO_IMAGE:-eco-cloud:1.0.0-rc.1}
+    image: ${ECO_IMAGE:-eco-cloud:1.0.0-rc.2}
     user: "${ECO_CONTAINER_USER:-1000:1000}"
     init: true
     read_only: true
@@ -14,6 +14,7 @@ services:
       ECO_STORAGE_MODE: ${ECO_STORAGE_MODE:-local}
       ECO_QUEUE_ENABLED: ${ECO_QUEUE_ENABLED:-false}
       ECO_QUEUE_KEY_FILE: /run/secrets/queue_key
+      ECO_AI_MODELS_FILE: /run/eco-config/models.json
     env_file:
       - path: ${ECO_SERVICE_ENV:-./.env.service.local}
         required: false
@@ -21,6 +22,11 @@ services:
       - type: bind
         source: ${ECO_HOST_DATA:?set ECO_HOST_DATA}
         target: /data
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${ECO_MODEL_CONFIG_FILE:-./deploy/models.default.json}
+        target: /run/eco-config/models.json
+        read_only: true
         bind: {create_host_path: false}
     secrets: [queue_key]
     healthcheck:

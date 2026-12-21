@@ -1,7 +1,7 @@
 services:
   api:
     extends: {file: ./deploy/app.yml, service: api}
-    environment: {ECO_STORAGE_MODE: remote}
+    environment: {ECO_STORAGE_MODE: "${ECO_CLOUD_STORAGE_MODE:-remote}"}
     ports: ["127.0.0.1:${ECO_PORT:-8780}:8780"]
   proxy:
     image: caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
@@ -18,7 +18,7 @@ services:
       DEVICE_DOMAIN: ${DEVICE_DOMAIN:?set DEVICE_DOMAIN}
       TLS_EMAIL: ${TLS_EMAIL:?set TLS_EMAIL}
     volumes:
-      - ./deploy/proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${ECO_CADDY_CONFIG:-./deploy/proxy/Caddyfile}:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
     mem_limit: 96m

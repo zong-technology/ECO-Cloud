@@ -1,6 +1,30 @@
 # 安装与本地启动
 
-发行版本见 VERSION。最低要求是 Python 3.12、Git、实例目录的写权限。容器模式使用 Docker 与 Compose v2.24+。默认每套安装生成随机项目名与私有实例目录。业务数据、密钥、版本和备份分别放在 data、secrets、revisions 和 backups。原生开发可在一台电脑测试，容器模式按主机角色拆分。
+发行版本见 VERSION。容器使用 Docker 与 Compose v2.24+。应用镜像自带 Python 3.12。宿主的一键入口使用系统 Python 和签名校验库，可用 `--bootstrap` 在支持的新系统上安装依赖。默认每套安装生成随机项目名与私有实例目录。业务数据、密钥、版本和备份分别放在 data、secrets、revisions 和 backups。
+
+## 将签名包部署到新服务器
+
+支持 Linux x86_64。自动装依赖覆盖 Ubuntu 24.04 LTS、Debian 12 和 Debian 13。先把发行包解压到服务器，把公钥通过独立可信渠道放在发行目录外。公网使用时，将选定域名解析到该服务器，并在防火墙开放 TCP 80/443。向导可用同一个域名提供所有入口。
+
+```sh
+cd ECO-Cloud-Release-v1.0.0-rc.2
+sudo ./deploy.sh --bootstrap --public-key /安全位置/candidate-public.pem
+```
+
+向导询问部署模式、访问域名、证书联系邮箱和管理员名。默认安装到 `/opt/eco-cloud`，保存随机管理员密码到该实例的 `secrets/bootstrap`。安装器加载已签名清单内的应用镜像，补齐所选模式需要的锁定镜像，启动并验证本机健康。公网入口还取决于 DNS 传播、80/443 和证书签发。
+
+- 有现成 Docker 时可去掉 `--bootstrap`。仅需预览可加 `--dry-run`。
+- 选「公网云服务器，数据保存在本机」可先单服务器运行。选「数据由家庭节点保存」时，在管理后台配对 NAS 后才能访问业务数据。已有数据切换存储方式须参照 [迁移说明](MIGRATION.md)。
+- 非交互的公网示例为 `sudo ./deploy.sh --mode cloud --domain cloud.example.com --tls-email ops@example.com --local-data --public-key /安全位置/candidate-public.pem`。已有服务需使用独立实例目录和未占用端口。
+- 同一发行提交可重复执行，已有数据和密钥保留。对旧版本使用升级入口。全离线的云端或 NAS 模式需要编入对应的附加镜像。应用镜像和原生轮包归档见发行清单。
+
+实例的域名和端口保存在 `config.env`。模型配置在服务器执行以下向导。应用镜像会自动读取实例的只读模型目录和私有密钥环境。
+
+```sh
+sudo ./scripts/configure-models.sh --instance /opt/eco-cloud
+```
+
+向导支持 DeepSeek 与自定义 OpenAI 兼容地址，输入密钥时隐藏。由管理员填写模型和费率、设置预算，随后保存并验证。运行中的实例会重启以加载配置。也可提供 `--file /path/models.json` 和可选的私有 `--env-file /path/model-keys.env` 做离线导入。见 [模型配置说明](AI_GATEWAY.md)。
 
 | 模式 | 受管组件 | 运行入口 |
 | --- | --- | --- |

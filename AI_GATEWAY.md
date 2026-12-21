@@ -6,7 +6,11 @@ ECO Cloud 默认提供本机模型 `local-test`。它返回带 `mode=test` 的�
 
 文本适配器和上下文组装来自 ECO `4ec114d72e3be764fe3eb2ed152e71c76f196bad` 的 `eco/models.py`、`eco/context.py` 和 `eco/settings.py`。Cloud 在其外部添加调用方身份、多模型路由、费用预留、媒体边界和取消。DeepSeek 使用 Chat Completions 兼容协议，具备推理能力的型号需单独声明。视觉、ASR、TTS 各按已登记能力选择。当前兼容请求包括 Chat Completions、带 image_url 的图文消息、multipart WAV 转写和原始 PCM 合成。
 
-在服务端设置 `ECO_AI_MODELS_FILE` 为 UTF-8 JSON 的绝对路径。容器通过只读挂载读取文件，密钥通过服务端环境变量注入。默认目录和预算见 [配置示例](backend/intelligence/models.example.json)。启用外部调用前，管理员核对当前端点、能力、费率、预算并重启应用加载配置。示例中费率是用于演示字段的配置值，须换成供应商合同的实际值。真实 key 留在环境或秘密管理器。
+在服务器运行 `scripts/configure-models.sh --instance /opt/eco-cloud`。向导填写供应商类型、API 基础地址、模型 ID、能力、费率与预算。输入 API Key 时不会回显。模型目录保存在实例的 `secrets/models.json`，密钥环境保存在 `secrets/service.env`。Docker 自动把模型目录以只读文件挂载，供应商密钥仅注入服务端。向导校验结构和所需的密钥变量，然后重载已运行的实例。校验过程不会发起供应商请求。实例未运行时保存后可在下次启动使用。
+
+管理员也可从 [配置示例](backend/intelligence/models.example.json) 复制 JSON 到服务器私有路径，换成实际模型和供应商合同费率，用 `--file` 导入。若同时导入密钥环境文件，可加 `--env-file`，该文件应设置权限 600。JSON 里的 `key_env` 填变量名。部署和续用已有自定义密钥时应保留原变量名。模型目录及环境文件由私有备份流程一同维护。
+
+原生独立运行也可在服务端设置 `ECO_AI_MODELS_FILE` 为 UTF-8 JSON 的绝对路径。实际模型选择和调用仍须相应权限、预算与用户授权。
 
 | 参数 | 语义 |
 | --- | --- |

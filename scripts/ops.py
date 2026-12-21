@@ -31,6 +31,7 @@ from release import ROOT, git, snapshot, verify_release
 MODES = ("local", "cloud", "nas", "standalone")
 DEFAULT_INSTANCE = Path(os.environ.get("ECO_INSTANCE", Path.home() / ".local/share/eco-cloud"))
 NAME = re.compile(r"[A-Za-z0-9_]+\Z")
+MODEL_CATALOG = "models.json"
 
 
 def run(args, **kwargs):
@@ -109,6 +110,16 @@ class Instance:
                          ECO_PG_DIR=self.state["pg"], ECO_SECRETS_DIR=str(self.root / "secrets"),
                          ECO_SERVICE_ENV=str(self.root / "secrets/service.env"),
                          ECO_CONTAINER_USER=self.state["container_user"])
+        catalog = self.root / "secrets" / MODEL_CATALOG
+        if catalog.is_file():
+            variables["ECO_MODEL_CONFIG_FILE"] = str(catalog)
+        layout = self.settings.get("ECO_DOMAIN_LAYOUT", "split")
+        if layout not in {"single", "split"}:
+            raise OpsError("ECO_DOMAIN_LAYOUT 只支持 single 或 split")
+        if layout == "single":
+            variables["ECO_CADDY_CONFIG"] = str(self.code / "deploy/proxy/Caddyfile.single")
+            for name in ("DESKBOX_DOMAIN", "API_DOMAIN", "DEVICE_DOMAIN", "ADMIN_DOMAIN"):
+                variables[name] = variables["ECO_DOMAIN"]
         cmd = ["docker", "compose", "--project-directory", str(self.code),
                "--project-name", self.state["project"], "--env-file", self.env_path,
                "-f", self.code / f"compose.{self.mode}.yml", *args]
@@ -122,6 +133,9 @@ class Instance:
                    ECO_QUEUE_KEY_FILE=str(self.root / "secrets/queue_key"),
                    ECO_BOOTSTRAP_PASSWORD_FILE=str(self.root / "secrets/bootstrap"))
         env.pop("DATABASE_URL", None)
+        catalog = self.root / "secrets" / MODEL_CATALOG
+        if catalog.is_file():
+            env.setdefault("ECO_AI_MODELS_FILE", str(catalog))
         return env
 
     def process(self):
@@ -320,31 +334,42 @@ def prepare_image(instance, release=None, offline=False):
         return
     image = instance.state["image"]
     images = json.loads((release / "manifests/release.json").read_bytes())["images"] if release else {}
-    if offline and release:
-        archive = release / "offline/images.tar"
-        if archive.is_file():
-            run(["docker", "image", "load", "-i", archive])
-        if image not in images:
-            raise OpsError("离线清单缺少此发行的应用镜像，应在联网源主机归档相同镜像")
-    check = subprocess.run(["docker", "image", "inspect", "--format", "{{.Id}}", image],
-                           text=True, capture_output=True)
-    if check.returncode:
-        if offline:
-            raise OpsError("缺少所选版本的离线镜像")
-        run(["docker", "build", "-t", image, instance.code])
-    elif image in images and images[image] != check.stdout.strip():
+    archive = next((release / "offline" / name for name in ("images.tar.gz", "images.tar")
+                    if (release / "offline" / name).is_file()), None) if release else None
+    loaded = False
+    actual = image_id(image)
+    if release and image in images and actual != images[image]:
+        if archive is None:
+            raise OpsError("发行清单登记了镜像，但缺少镜像档案")
+        run(["docker", "image", "load", "-i", archive])
+        loaded = True
+        actual = image_id(image)
+    if image in images and actual != images[image]:
         raise OpsError("应用镜像 ID 与发行记录不符")
+    if actual is None:
+        if offline:
+            raise OpsError("缺少所选版本的离线镜像。请使用包含应用镜像的发行包")
+        run(["docker", "build", "-t", image, instance.code])
     if not instance.native:
         rendered = json.loads(instance.compose("config", "--format", "json", text=True, capture_output=True).stdout)
         for service in rendered["services"].values():
             ref = service["image"]
             if ref != image:
-                check = subprocess.run(["docker", "image", "inspect", "--format", "{{.Id}}", ref],
-                                       capture_output=True, text=True)
-                if check.returncode:
+                actual = image_id(ref)
+                if actual is None and offline and archive and not loaded:
+                    run(["docker", "image", "load", "-i", archive])
+                    loaded = True
+                    actual = image_id(ref)
+                if actual is None:
                     if offline:
                         raise OpsError("缺少锁定的运行依赖镜像 " + ref.split("@")[0])
                     run(["docker", "pull", ref])
+
+
+def image_id(ref):
+    check = subprocess.run(["docker", "image", "inspect", "--format", "{{.Id}}", ref],
+                           text=True, capture_output=True)
+    return check.stdout.strip() if check.returncode == 0 else None
 
 
 def writable_container_user(image, directory, candidates):
@@ -393,6 +418,8 @@ def install(args):
             if key in ("pg_admin", "pg_app"):
                 # 挂载到容器后 postgres UID 需读；宿主父目录为 0700。
                 destination.chmod(0o444)
+        if args.mode != "nas":
+            private_write(stage / "secrets" / MODEL_CATALOG, b'{"models":[],"daily_micro_usd":0,"monthly_micro_usd":0}\n')
         user = str(os.getuid()) + ":" + str(os.getgid()) if os.name == "posix" else "1000:1000"
         container_users = [user]
         if args.engine != "native":
@@ -409,6 +436,9 @@ def install(args):
         staged = Instance(stage, prepared)
         if staged.mode != "nas":
             check_port(staged.settings.get("ECO_BIND", "127.0.0.1"), staged.port)
+        if staged.mode == "cloud":
+            for key, port in (("ECO_HTTP_PORT", 80), ("ECO_HTTPS_PORT", 443)):
+                check_port("0.0.0.0", int(staged.settings.get(key, port)))
         check_space(stage, 1024 * 1024)
         prepare_image(staged, args.release, args.offline)
         if not staged.native:

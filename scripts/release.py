@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """从固定 Git 对象构建可迁移发行包，签名密钥由发行人独立保管。"""
 import argparse
+import gzip
 import json
 import os
 import re
@@ -135,6 +136,9 @@ def build_release(args):
         for filename in ("VERSION", "MIGRATION.md", "BACKUP.md", "RESTORE.md", "ROLLBACK.md"):
             shutil.copyfile(cloud / filename, stage / filename)
         shutil.copyfile(cloud / "DEPLOYMENT.md", stage / "INSTALL.md")
+        launcher = cloud / "scripts/deploy.sh"
+        if launcher.is_file():
+            shutil.copy2(launcher, stage / "deploy.sh")
         for pattern in ("compose*.yml", "compose*.yaml", ".env*.example", "Dockerfile"):
             for entry in cloud.glob(pattern):
                 shutil.copyfile(entry, stage / "deploy" / entry.name)
@@ -145,7 +149,11 @@ def build_release(args):
             for name_ref in args.image:
                 image_id = subprocess.check_output(["docker", "image", "inspect", "--format", "{{.Id}}", name_ref], text=True).strip()
                 images[name_ref] = image_id
-            subprocess.run(["docker", "image", "save", "-o", str(folder / "images.tar"), *images], check=True)
+            with subprocess.Popen(["docker", "image", "save", *images], stdout=subprocess.PIPE) as process:
+                with gzip.open(folder / "images.tar.gz", "wb", compresslevel=3) as sink:
+                    shutil.copyfileobj(process.stdout, sink, length=1024 * 1024)
+                if process.wait():
+                    raise OpsError("镜像归档失败")
         if args.wheelhouse:
             folder = stage / "offline/wheels"
             folder.mkdir(parents=True)

@@ -1,4 +1,4 @@
-# ECO Cloud V1.0 RC1
+# ECO Cloud V1.0 RC2
 
 ECO 生活助手、DeskBox 工程工作台和独立 Cloud 管理台。单机使用 SQLite。Cloud + NAS 模式由家庭节点向网关发起认证 WSS，业务数据库和附件留在该节点。Python、前端、共享契约、ESP32 工程和 .NET 离线解析器可独立复建。
 
@@ -16,6 +16,8 @@ npm --prefix apps run build
 ```
 
 浏览器打开 `http://127.0.0.1:8780/eco`，同一服务提供 `/deskbox` 与 `/admin`。空数据来自实际数据库。模型默认使用明确标记的本机协议测试。工程文件上传、分析、审批和下载使用真实服务。运行 `dotnet build local-agent/DeskBox.Reader.csproj -c Release` 安装本地分析器。
+
+新云服务器可在解包目录运行 `sudo ./deploy.sh --bootstrap --public-key /安全位置/candidate-public.pem`。有现成 Docker 和验签依赖时省略 `--bootstrap`。 [服务器安装与模型配置](DEPLOYMENT.md)
 
 ## 阅读顺序
 

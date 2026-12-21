@@ -1,6 +1,6 @@
 services:
   node:
-    image: ${ECO_IMAGE:-eco-cloud:1.0.0-rc.1}
+    image: ${ECO_IMAGE:-eco-cloud:1.0.0-rc.2}
     command: [node]
     user: "${ECO_CONTAINER_USER:-1000:1000}"
     init: true
