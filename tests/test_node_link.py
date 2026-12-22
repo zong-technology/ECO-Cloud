@@ -66,7 +66,7 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(endpoint("ws://localhost/ws/v1/home-node").hostname, "localhost")
 
 
-class NodeWireTests(unittest.IsolatedAsyncioTestCase):
+class NodeWireFixture(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -122,6 +122,8 @@ class NodeWireTests(unittest.IsolatedAsyncioTestCase):
                     return
                 await asyncio.sleep(0.04)
 
+
+class NodeWireTests(NodeWireFixture):
     async def test_real_wss_registration_replay_disconnect_reconnect_and_conflict(self):
         command = [sys.executable, "-m", "home_node"]
         registration = await asyncio.create_subprocess_exec(*command, "--pair", env=self.env,
