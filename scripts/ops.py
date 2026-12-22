@@ -178,6 +178,15 @@ class Instance:
         out = self.compose("ps", "--status", "running", "--services", capture_output=True, text=True)
         return self.unit in out.stdout.splitlines()
 
+    def docker_api_ready(self):
+        # 直接按 Compose 标签筛选，不启动另一个容器或把正在运行等同于就绪。
+        project = self.state["project"]
+        result = run(["docker", "ps", "--filter", f"label=com.docker.compose.project={project}",
+                      "--filter", "label=com.docker.compose.service=api",
+                      "--filter", "health=healthy", "--format", "{{.ID}}"],
+                     capture_output=True, text=True, timeout=20)
+        return len(result.stdout.strip().splitlines()) == 1
+
     def health(self, timeout=150):
         end = time.monotonic() + timeout
         while time.monotonic() < end:
@@ -193,12 +202,16 @@ class Instance:
                 else:
                     with urlopen(f"http://127.0.0.1:{self.port}/api/v1/health", timeout=2) as resp:
                         value = json.load(resp)
-                        if value.get("version") == self.state["version"] and self.active():
-                            return value
-            except (OSError, URLError, ValueError, subprocess.CalledProcessError):
+                        if value.get("status") == "ok" and value.get("version") == self.state["version"]:
+                            if self.native or self.docker_api_ready():
+                                return value
+                            # 冷启动时给 Docker 调度首轮探针的时间。
+                            time.sleep(2)
+                            continue
+            except (OSError, URLError, ValueError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
                 pass
             time.sleep(0.4)
-        raise OpsError("本实例健康检查未通过")
+        raise OpsError("本实例健康检查未通过，请核对服务版本、HTTP 回执及 Docker 健康探针")
 
     def start(self, *, bootstrap=True):
         if self.active():
