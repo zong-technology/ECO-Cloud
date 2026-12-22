@@ -22,6 +22,11 @@ def create_app(config: Config | None = None):
     @asynccontextmanager
     async def lifespan(app):
         init_control(app.state.config)
+        from .intelligence.management import load_registry
+        try:
+            app.state.ai_registry = load_registry(app.state.config.data_dir)
+        except Exception:
+            raise RuntimeError("服务器模型配置不可用，请核对目录、密钥与模型编号") from None
         app.state.process = psutil.Process()
         app.state.process.cpu_percent()
         await home_link.startup_home(app)

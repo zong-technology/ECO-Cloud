@@ -120,6 +120,8 @@ def validate_settings(mode, settings):
     elif mode == "nas":
         config["HOME_NODE_URL"] = nas_url(config.get("HOME_NODE_URL", ""))
 
+    if mode=="standalone" and config.get("ECO_BIND","127.0.0.1") != "127.0.0.1":
+        raise OpsError("单机向导仅开放 127.0.0.1，外部访问请使用 SSH 隧道或公网 HTTPS 模式")
     ports = {"ECO_PORT": 8780}
     if mode == "cloud":
         ports.update(ECO_HTTP_PORT=80, ECO_HTTPS_PORT=443)
@@ -167,7 +169,8 @@ def show_endpoints(mode, settings):
     elif mode == "standalone":
         host = settings.get("ECO_BIND", "127.0.0.1")
         host = f"[{host}]" if ":" in host else host
-        print(f"本机入口  http://{host}:{settings.get('ECO_PORT', '8780')}/eco")
+        for label,path in (("ECO","eco"),("DeskBox","deskbox"),("管理后台","admin")):
+            print(f"{label}  http://{host}:{settings.get('ECO_PORT','8780')}/{path}")
     else:
         print("家庭节点目标  " + settings["HOME_NODE_URL"])
 
@@ -219,6 +222,8 @@ def deploy(args):
         print(f"预览 · {args.mode} · {args.instance}")
         show_endpoints(args.mode, settings)
         return
+    if args.username is not None and not 1 <= len(args.username.strip()) <= 80:
+        raise OpsError("管理员名须为 1 到 80 个字符")
     if args.release is None and not (ROOT / ".git").exists():
         raise OpsError("从发行包部署时请在已解包目录运行 ./deploy.sh，或显式传入 --release")
     if args.release and not args.public_key:
@@ -235,6 +240,8 @@ def deploy(args):
         release = None
     engine_ready()
     username = args.username or (ask("首个管理员用户名", "operator") if interactive and not existing and args.mode != "nas" else "operator")
+    if not 1 <= len(username.strip()) <= 80:
+        raise OpsError("管理员名须为 1 到 80 个字符")
     args.instance.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".eco-setup-", dir=args.instance.parent) as temporary:
         temp = Path(temporary)
@@ -265,7 +272,7 @@ def deploy(args):
     show_endpoints(args.mode, settings)
     if args.mode != "nas":
         print(f"首次管理员密码文件  {args.instance / 'secrets/bootstrap'}")
-        print("配置模型可执行 ./scripts/configure-models.sh --instance " + str(args.instance))
+        print(f"管理台的「模型与用量」可添加模型。SSH 向导为 sudo {args.instance}/ecoctl models")
     if args.mode == "cloud":
         print("本机探测已通过。公网入口以 DNS 传播及 HTTPS 证书签发为准。")
 

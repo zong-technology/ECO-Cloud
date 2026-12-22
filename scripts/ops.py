@@ -414,6 +414,8 @@ def install(args):
         root.mkdir(mode=0o700, exist_ok=True)
         source = load_release(stage, args.release, args.public_key, args.channel, args.version)
         tree = Path(source["code"])
+        if (tree/"scripts/ecoctl").is_file():
+            shutil.copy2(tree/"scripts/ecoctl",stage/"ecoctl")
         template = {"cloud": ".env.cloud.example", "nas": ".env.nas.example"}.get(args.mode, ".env.example")
         private_write(stage / "config.env", (args.env_file or tree / template).read_bytes())
         for key in ("bootstrap", "queue_key", "pg_admin", "pg_app", "node_token", "service.env"):

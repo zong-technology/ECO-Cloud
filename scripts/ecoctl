@@ -1,0 +1,20 @@
+#!/usr/bin/python3
+"""使用已登记的本机受管版本。升级请从新发行包发起。"""
+import json
+import os
+from pathlib import Path
+import sys
+
+instance = Path(__file__).resolve().parent
+actions = {"start","stop","healthcheck","backup","restore","verify","migrate","rollback",
+           "backup-secrets","restore-secrets","uninstall","retention","import-backup","models"}
+if len(sys.argv)<2 or sys.argv[1] not in actions:
+    sys.exit("用法：ecoctl 操作 [参数]\n可用操作  " + "  ".join(sorted(actions)))
+state = json.loads((instance/"instance.json").read_bytes())
+scripts = Path(state["code"])/"scripts"
+action = sys.argv[1]
+target = scripts/("provision.py" if action=="models" else "ops.py")
+if not target.is_file() or not target.resolve().is_relative_to(instance/"revisions"):
+    sys.exit("受管版本缺少此入口，请使用外部发行包脚本。")
+runner = state["python"] if state["engine"]=="native" else sys.executable
+os.execv(runner,[runner,"-B",str(target),action,*sys.argv[2:],"--instance",str(instance)])

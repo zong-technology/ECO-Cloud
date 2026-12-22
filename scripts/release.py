@@ -75,6 +75,8 @@ def verify_release(root, public_key=None):
     manifest = json.loads(raw)
     if manifest.get("format") != "eco-cloud/release-v1" or manifest.get("protocol") != 1:
         raise OpsError("发行格式或协议主版本不兼容")
+    if manifest.get("control_schema") != 1 or manifest.get("data_format") != 1:
+        raise OpsError("数据库或备份格式与此升级器不兼容")
     if public_key:
         from cryptography.exceptions import InvalidSignature
         from cryptography.hazmat.primitives import serialization
@@ -186,7 +188,10 @@ def build_release(args):
         if args.archive:
             archive = output_dir / (name + ".tar.gz")
             archive_tmp.rename(archive)
-            private_write(output_dir / (archive.name + ".sha256"), sums({archive.name: digest(archive)}))
+            checks = sums({archive.name: digest(archive)})
+            private_write(output_dir / (archive.name + ".sha256"), checks)
+            if args.sign_key:
+                private_write(output_dir / (archive.name + ".sha256.sig"), key.sign(checks))
     finally:
         shutil.rmtree(stage, ignore_errors=True)
         archive_tmp.unlink(missing_ok=True)

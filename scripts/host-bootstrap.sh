@@ -30,8 +30,10 @@ for pkg in docker.io docker-ce moby-engine podman-docker containerd runc; do
         problem "发现已有容器组件 $pkg。请先确保当前容器环境可用。"
     fi
 done
-apt-get update
-apt-get install -y --no-install-recommends ca-certificates curl gnupg
+if ! command -v curl >/dev/null || ! command -v gpg >/dev/null || [ ! -s /etc/ssl/certs/ca-certificates.crt ]; then
+    apt-get update
+    apt-get install -y --no-install-recommends ca-certificates curl gnupg
+fi
 temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
 curl --fail --silent --show-error --location "https://download.docker.com/linux/$ID/gpg" -o "$temp/key.asc"
