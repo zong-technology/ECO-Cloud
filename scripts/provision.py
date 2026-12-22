@@ -17,13 +17,14 @@ from urllib.parse import urlsplit
 sys.dont_write_bytecode = True
 
 from backup_core import OpsError, encoded, private_write, separate
-from ops import DEFAULT_INSTANCE, Instance, MODEL_CATALOG, ROOT, config_values, lock, recover
+from ops import parse_config, Instance, MODEL_CATALOG, ROOT, config_values, lock, recover
 from release import verify_release
 
 DOMAIN_KEYS = ("ECO_DOMAIN", "DESKBOX_DOMAIN", "API_DOMAIN", "DEVICE_DOMAIN", "ADMIN_DOMAIN")
 EMPTY_CATALOG = {"models": [], "daily_micro_usd": 0, "monthly_micro_usd": 0}
 MODEL_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 MODEL_PREFLIGHT = """
+import json
 import os
 import sys
 from pathlib import Path
@@ -32,7 +33,13 @@ from pydantic import ValidationError
 from backend.intelligence.registry import Catalog
 
 try:
-    catalog = Catalog.model_validate_json(Path(os.environ["ECO_AI_MODELS_FILE"]).read_bytes())
+    if "--candidate" in sys.argv:
+        settings = json.load(sys.stdin)
+        names = set(settings["nonempty"])
+        catalog = Catalog.model_validate_json(settings["catalog"])
+    else:
+        names = {k for k, v in os.environ.items() if v}
+        catalog = Catalog.model_validate_json(Path(os.environ["ECO_AI_MODELS_FILE"]).read_bytes())
 except ValidationError as error:
     for field in error.errors(include_input=False)[:8]:
         print("配置字段无效：" + ".".join(map(str, field["loc"])), file=sys.stderr)
@@ -42,7 +49,7 @@ except (OSError, KeyError):
     raise SystemExit(2)
 
 missing = [profile.key_env for profile in catalog.models
-           if profile.enabled and profile.key_env and not os.getenv(profile.key_env)]
+           if profile.enabled and profile.key_env and profile.key_env not in names]
 if missing:
     print("未设置密钥环境变量：" + "、".join(missing), file=sys.stderr)
     raise SystemExit(2)
@@ -258,7 +265,7 @@ def deploy(args):
     show_endpoints(args.mode, settings)
     if args.mode != "nas":
         print(f"首次管理员密码文件  {args.instance / 'secrets/bootstrap'}")
-        print("配置模型可执行 scripts/configure-models.sh --instance " + str(args.instance))
+        print("配置模型可执行 ./scripts/configure-models.sh --instance " + str(args.instance))
     if args.mode == "cloud":
         print("本机探测已通过。公网入口以 DNS 传播及 HTTPS 证书签发为准。")
 
@@ -302,6 +309,8 @@ def guided_model(old_catalog, old_env):
         raise OpsError("至少需要一项能力")
     token = getpass.getpass("供应商 API Key（输入隐藏，留空保留已保存值）：")
     env_name = previous.get("key_env", "")
+    if env_name and previous.get("base_url") != url and not token:
+        raise OpsError("更换 API 地址时请重新输入密钥，原密钥不会转交新地址")
     if token:
         if not re.fullmatch(r"[A-Za-z0-9._~+/:=-]{1,4096}", token):
             raise OpsError("此密钥含特殊字符，请使用私有环境文件导入")
@@ -366,22 +375,32 @@ def models(args):
             raise OpsError("非交互运行请传入 --file，可选 --env-file")
         active = instance.active()
         stopped = False
+        if active and not instance.native:
+            # 验证复用已运行的镜像。通过 stdin 仅传清单与有值的变量名。
+            values = {k: v for k, v in parse_config(edited_env.decode()).items() if v}
+            instance.compose("exec", "-T", "api", "python", "-B", "-c", MODEL_PREFLIGHT,
+                             "--candidate", input=encoded({"nonempty": list(values), "catalog": edited.decode()}))
         try:
             atomic_bytes(env, edited_env)
             atomic_bytes(dest, edited)
             if instance.native:
                 subprocess.run([instance.state["python"], "-B", "-c", MODEL_PREFLIGHT], cwd=instance.code,
                                env=instance.native_env(), check=True)
-            else:
+            elif not active:
                 instance.compose("run", "--rm", "--no-deps", "-T", "--entrypoint", "python",
                                  "api", "-B", "-c", MODEL_PREFLIGHT)
             if active:
-                instance.stop()
+                instance.stop(only_writer=True)
                 stopped = True
+                if not instance.native:
+                    # 仅移除本实例的无状态 API 容器，挂载保持，重新绑定新配置文件。
+                    instance.compose("rm", "-f", "api")
                 instance.start(bootstrap=False)
         except BaseException:
             if stopped:
-                instance.stop()
+                instance.stop(only_writer=True)
+                if not instance.native:
+                    instance.compose("rm", "-f", "api")
             atomic_bytes(env, before_env)
             if before is None:
                 dest.unlink(missing_ok=True)

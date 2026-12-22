@@ -77,8 +77,12 @@ def safe_version(path):
 
 
 def config_values(path):
+    return parse_config(path.read_text())
+
+
+def parse_config(text):
     values = {}
-    for line in path.read_text().splitlines():
+    for line in text.splitlines():
         line = line.strip()
         if line and not line.startswith("#"):
             key, mark, value = line.partition("=")
@@ -111,6 +115,10 @@ class Instance:
                          ECO_SERVICE_ENV=str(self.root / "secrets/service.env"),
                          ECO_CONTAINER_USER=self.state["container_user"])
         catalog = self.root / "secrets" / MODEL_CATALOG
+        extra = []
+        overlay = self.code / "deploy/web-models.yml"
+        if self.mode != "nas" and overlay.is_file() and (self.root / "secrets/model_key").is_file():
+            extra = ["-f", overlay]
         if catalog.is_file():
             variables["ECO_MODEL_CONFIG_FILE"] = str(catalog)
         layout = self.settings.get("ECO_DOMAIN_LAYOUT", "split")
@@ -122,7 +130,7 @@ class Instance:
                 variables[name] = variables["ECO_DOMAIN"]
         cmd = ["docker", "compose", "--project-directory", str(self.code),
                "--project-name", self.state["project"], "--env-file", self.env_path,
-               "-f", self.code / f"compose.{self.mode}.yml", *args]
+               "-f", self.code / f"compose.{self.mode}.yml", *extra, *args]
         return run(cmd, env=variables, **kwargs)
 
     def native_env(self):
@@ -132,6 +140,9 @@ class Instance:
         env.update(ECO_DATA_DIR=str(self.data), ECO_STORAGE_MODE="local",
                    ECO_QUEUE_KEY_FILE=str(self.root / "secrets/queue_key"),
                    ECO_BOOTSTRAP_PASSWORD_FILE=str(self.root / "secrets/bootstrap"))
+        if (self.root / "secrets/model_key").is_file():
+            env.update(ECO_WEB_MODELS=str(self.root / "secrets/web"),
+                       ECO_WEB_MODELS_KEY=str(self.root / "secrets/model_key"))
         env.pop("DATABASE_URL", None)
         catalog = self.root / "secrets" / MODEL_CATALOG
         if catalog.is_file():
@@ -419,6 +430,8 @@ def install(args):
                 # 挂载到容器后 postgres UID 需读；宿主父目录为 0700。
                 destination.chmod(0o444)
         if args.mode != "nas":
+            (stage / "secrets/web").mkdir(mode=0o700)
+            private_write(stage / "secrets/model_key", base64.urlsafe_b64encode(secrets.token_bytes(32)))
             private_write(stage / "secrets" / MODEL_CATALOG, b'{"models":[],"daily_micro_usd":0,"monthly_micro_usd":0}\n')
         user = str(os.getuid()) + ":" + str(os.getgid()) if os.name == "posix" else "1000:1000"
         container_users = [user]
@@ -527,9 +540,11 @@ def encrypted_secrets(args):
     try:
         for name, value in decoded["files"].items():
             rel = safe_name(name)
-            if str(rel) != "config.env" and not (len(rel.parts) == 2 and rel.parts[0] == "secrets"):
+            if str(rel) not in {"config.env", "secrets/web/catalog.enc"} and not (len(rel.parts) == 2 and rel.parts[0] == "secrets"):
                 raise OpsError("密钥档案含未知类别")
             private_write(stage / rel, base64.b64decode(value, validate=True))
+        if (stage / "secrets/model_key").is_file():
+            (stage / "secrets/web").mkdir(mode=0o700, exist_ok=True)
         stage.rename(args.to)
     finally:
         shutil.rmtree(stage, ignore_errors=True)
@@ -546,6 +561,13 @@ def switch(args):
         target = dict(old.state, **candidate)
         target.update(data=str(old.root / "data" / branch), pg=str(old.root / "postgres" / branch))
         new = Instance(old.root, target)
+        if new.mode != "nas" and (new.code / "deploy/web-models.yml").is_file():
+            (new.root / "secrets/web").mkdir(mode=0o700, exist_ok=True)
+            key = new.root / "secrets/model_key"
+            if not key.exists():
+                if (new.root / "secrets/web/catalog.enc").exists():
+                    raise OpsError("缺少模型密钥，请先从加密备份恢复")
+                private_write(key, base64.urlsafe_b64encode(secrets.token_bytes(32)))
         prepare_image(new, args.release, args.offline)
     else:
         if not (old.root / "previous.json").exists():
@@ -659,6 +681,13 @@ def execute(args):
         except BaseException:
             instance.stop()
             raise
+    if cmd == "uninstall":
+        if not args.confirm:
+            raise OpsError("请用 --confirm 确认停止本实例并移除服务容器。数据和密钥保留")
+        instance.stop()
+        if not instance.native:
+            instance.compose("down", "--timeout", "20")
+        return {"removed_services": instance.state["project"], "kept": str(instance.root)}
     if cmd == "stop":
         instance.stop()
         return {"stopped": instance.state["project"]}
@@ -670,7 +699,7 @@ def execute(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("install", "start", "stop", "healthcheck", "upgrade", "rollback", "backup", "restore",
+    for name in ("install", "start", "stop", "healthcheck", "uninstall", "upgrade", "rollback", "backup", "restore",
                  "migrate", "verify", "retention", "backup-secrets", "restore-secrets", "import-backup"):
         p = commands.add_parser(name)
         p.add_argument("--instance", type=Path, default=DEFAULT_INSTANCE)
@@ -680,6 +709,8 @@ def main():
             p.add_argument("--public-key", type=Path)
             p.add_argument("--channel", choices=["stable", "candidate"], default="stable")
             p.add_argument("--offline", action="store_true")
+        if name == "uninstall":
+            p.add_argument("--confirm", action="store_true")
         if name == "install":
             p.add_argument("--mode", choices=MODES, default="local")
             p.add_argument("--engine", choices=["docker", "native"], default="docker")
@@ -710,7 +741,7 @@ def main():
             p.add_argument("--keep", required=True, type=int)
             p.add_argument("--apply", action="store_true")
     args = parser.parse_args()
-    managed = args.command in ("install", "start", "stop", "upgrade", "rollback", "import-backup") or (
+    managed = args.command in ("install", "start", "stop", "uninstall", "upgrade", "rollback", "import-backup") or (
         args.command in ("migrate", "backup") and not args.data_dir)
     try:
         with lock(args.instance / ".ops.lock") if managed and not args.dry_run else contextlib.nullcontext():

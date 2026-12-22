@@ -30,7 +30,7 @@ sudo ./scripts/configure-models.sh --instance /opt/eco-cloud
 | --- | --- | --- |
 | local | 本机 ECO、DeskBox、管理台、SQLite | compose.local.yml 或原生开发进程 |
 | standalone | 同机独立业务库，使用同一版本 Web/API | compose.standalone.yml |
-| cloud | 统一网关及 Caddy，业务读写经已配对节点 | compose.cloud.yml |
+| cloud | 统一网关及 Caddy，支持云端本机或已配对节点 | compose.cloud.yml |
 | nas | 仅出站 Home Node、内网 PostgreSQL、附件 | compose.nas.yml |
 
 ## 运行原生本地版
@@ -41,8 +41,8 @@ sudo ./scripts/configure-models.sh --instance /opt/eco-cloud
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements.lock
 export ECO_INSTANCE="$HOME/.local/share/eco-cloud-lab"
-./scripts/install.sh --mode local --engine native --version 1.0.0-rc.1 --dry-run
-./scripts/install.sh --mode local --engine native --version 1.0.0-rc.1
+./scripts/install.sh --mode local --engine native --version 1.0.0-rc.2 --dry-run
+./scripts/install.sh --mode local --engine native --version 1.0.0-rc.2
 ./scripts/start.sh
 ./scripts/healthcheck.sh
 ```
@@ -81,7 +81,7 @@ ECO_WHEELHOUSE=/path/to/offline/wheels ./scripts/build-image.sh "$IMAGE"
 ```sh
 scripts/verify.sh --release "$PACKAGE" --public-key "$TRUSTED_PUB"
 scripts/install.sh --release "$PACKAGE" --public-key "$TRUSTED_PUB" \
-  --channel candidate --version 1.0.0-rc.1 --instance "$NEW_INSTANCE" --engine native
+  --channel candidate --version 1.0.0-rc.2 --instance "$NEW_INSTANCE" --engine native
 ```
 
 候选源码包若由负责人提供为未签名版本，使用 verify 查看校验结果，在独立源码 Git 工作树执行开发安装；升级器仅接收可信签名。离线 Python 安装在目标系统同 ABI/架构的环境中用 `python -m pip install --no-index --find-links "$PACKAGE/offline/wheels" -r requirements.lock`。容器断网恢复要求发行清单含源主机归档的应用和对应模式的依赖镜像。候选包若未列出镜像，该包只具备源码重建或已有轮包支持的原生恢复能力。镜像生成与传输见 MIGRATION.md。
@@ -89,3 +89,9 @@ scripts/install.sh --release "$PACKAGE" --public-key "$TRUSTED_PUB" \
 ## 前后台及验证
 
 前端与网关同源。Docker 健康探针与原生脚本验证健康 URI 及受管进程。NAS 的本机检查验证 PostgreSQL 和节点进程，随后在云端 /api/v1/status 验证配对在线。/api/v1/health 用于存活检查。生产验收还需确认隔离恢复、账户权限、硬件和已授权供应商。备份记录有独立的 /api/v1/backup 展示。数据、固件与 OTA 边界分别见 BACKUP.md、ESP32_FIRMWARE_GUIDE.md。
+
+### 无域名时通过服务器 IP 私密访问
+新装选择 3。服务器仅监听环回 8780。在自己的电脑运行 `ssh -N -L 18780:127.0.0.1:8780 账号@服务器IP`，先核实服务器 SSH 指纹，随后打开 `http://127.0.0.1:18780/admin`。隧道关闭即断开。不要将 8780 暴露到公网。域名模式用 Caddy 自动签发及续期证书，浏览器按同源自动使用 WSS。
+
+### 服务移除与重建
+`sudo ./scripts/uninstall.sh --instance /opt/eco-cloud --dry-run` 预览，改为 `--confirm` 才会停止服务并移除本实例 Compose 容器与网络。保留卷、配置、镜像、历史版本、业务数据和备份。重新执行同版本安装命令即可重建。服务默认使用 unless-stopped，宿主 Docker 需开机启动，手工停止的服务须手工恢复。
