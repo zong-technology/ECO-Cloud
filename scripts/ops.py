@@ -26,6 +26,7 @@ sys.dont_write_bytecode = True
 from backup_core import (OpsError, TIERS, digest, check_space, create_backup, encoded, inventory, now,
                          payload_paths, private_write, replicate, restore_backup, retention,
                          safe_name, separate, verify_backup)
+from capacity import require as check_capacity
 from release import ROOT, git, snapshot, verify_release
 
 MODES = ("local", "cloud", "nas", "standalone")
@@ -234,6 +235,7 @@ class Instance:
                                         stdin=subprocess.DEVNULL, stdout=out, stderr=out)
             record(self.root / "process.json", {"pid": proc.pid, "created": psutil.Process(proc.pid).create_time()})
         else:
+            check_capacity(self.root, self.state["image"], mode=self.mode)
             if self.mode == "nas" and not (self.root / "secrets/node_token").read_text().strip():
                 raise OpsError("先将当前配对令牌放入实例 secrets/node_token")
             if self.mode == "cloud" and any(".invalid" in self.settings.get(n, "")
@@ -372,6 +374,7 @@ def prepare_image(instance, release=None, offline=False):
     if release and image in images and actual not in accepted:
         if archive is None:
             raise OpsError("发行清单登记了镜像，但缺少镜像档案")
+        check_capacity(instance.root, image, importing=True, mode=instance.mode)
         run(["docker", "image", "load", "-i", archive])
         loaded = True
         actual = image_id(image)
@@ -380,6 +383,7 @@ def prepare_image(instance, release=None, offline=False):
     if actual is None:
         if offline:
             raise OpsError("缺少所选版本的离线镜像。请使用包含应用镜像的发行包")
+        check_capacity(instance.root, image, importing=True, mode=instance.mode)
         run(["docker", "build", "-t", image, instance.code])
     if not instance.native:
         rendered = json.loads(instance.compose("config", "--format", "json", text=True, capture_output=True).stdout)
@@ -477,6 +481,7 @@ def install(args):
         check_space(stage, 1024 * 1024)
         prepare_image(staged, args.release, args.offline)
         if not staged.native:
+            check_capacity(stage, state["image"], mode=args.mode)
             state["container_user"] = writable_container_user(state["image"], staged.data, container_users)
         state["code"] = str(root / "revisions" / state["commit"])
         private_write(stage / "instance.json", encoded(state))
@@ -595,6 +600,15 @@ def switch(args):
         if not (old.root / "previous.json").exists():
             raise OpsError("此实例无上一版本")
         new = Instance(old.root, json.loads((old.root / "previous.json").read_bytes()))
+    if not new.native:
+        count = total = 0
+        for path in (old.data, Path(old.state["pg"])):
+            for entry in path.rglob("*"):
+                if entry.is_file() and not entry.is_symlink():
+                    count += 1
+                    total += entry.stat().st_size
+        check_capacity(new.root, new.state["image"], mode=new.mode, restored=total, files=count,
+                       store=args.store or old.root / "backups")
     was_active = old.active()
     backup = None
     try:
@@ -688,6 +702,9 @@ def execute(args):
         state = dict(instance.state, data=str(instance.root / "data" / token),
                      pg=str(instance.root / "postgres" / token), imported=manifest["backup_id"])
         target = Instance(instance.root, state)
+        if not target.native:
+            check_capacity(target.root, target.state["image"], mode=target.mode,
+                           restored=manifest["backup_size"], files=len(manifest["file_list"]))
         restore_backup(args.backup, target.data, target.pg_restore if target.mode == "nas" else None)
         Path(state["pg"]).mkdir(mode=0o700, exist_ok=True, parents=True)
         target.save()

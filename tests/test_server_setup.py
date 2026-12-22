@@ -60,6 +60,8 @@ class ServerSetupTests(unittest.TestCase):
             (release / "manifests/release.json").write_text(json.dumps({"images": {"eco:app": "sha256:image"}}))
 
             class InstanceStub:
+                root = release
+                mode = "standalone"
                 native = False
                 state = {"image": "eco:app"}
 
@@ -67,7 +69,9 @@ class ServerSetupTests(unittest.TestCase):
                     return argparse.Namespace(stdout='{"services":{"api":{"image":"eco:app"}}}')
 
             with patch.object(ops, "image_id", side_effect=[None, "sha256:image"]), patch.object(ops, "run") as command:
-                ops.prepare_image(InstanceStub(), release, offline=False)
+                with patch.object(ops,"check_capacity") as guard:
+                    ops.prepare_image(InstanceStub(), release, offline=False)
+                    guard.assert_called_once_with(release,"eco:app",importing=True,mode="standalone")
             command.assert_called_once_with(["docker", "image", "load", "-i", archive])
 
     def test_model_import_restores_credentials_when_profile_is_invalid(self):
