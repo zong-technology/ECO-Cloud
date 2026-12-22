@@ -106,3 +106,24 @@ class ServerSetupTests(unittest.TestCase):
             self.assertEqual(catalog.read_bytes(), b'{"models":[]}')
             self.assertEqual(keys.read_bytes(), b"ECO_TEST_KEY=fixture-before\n")
             self.assertEqual(keys.stat().st_mode & 0o777, 0o600)
+
+    def test_signed_docker29_manifest_and_classic_config_only(self):
+        with tempfile.TemporaryDirectory() as location:
+            root=Path(location)
+            (root/"manifests").mkdir()
+            cfg="sha256:"+"1"*64
+            oci="sha256:"+"2"*64
+            name="eco-cloud:fixture"
+            metadata={"images":{name:cfg},"oci_identities":{name:{"config":cfg,"manifest":oci}}}
+            (root/"manifests/release.json").write_text(json.dumps(metadata))
+            class Container:
+                native=False
+                state={"image":name}
+                def compose(self,*args,**kwargs):
+                    return argparse.Namespace(stdout=json.dumps({"services":{"api":{"image":name}}}))
+            for value in (cfg,oci):
+                with patch.object(ops,"image_id",return_value=value), patch.object(ops,"run") as command:
+                    ops.prepare_image(Container(),root,offline=True)
+                    command.assert_not_called()
+            with patch.object(ops,"image_id",return_value="sha256:"+"3"*64), self.assertRaises(ops.OpsError):
+                ops.prepare_image(Container(),root,offline=True)

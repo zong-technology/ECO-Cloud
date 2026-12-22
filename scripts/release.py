@@ -2,6 +2,7 @@
 """从固定 Git 对象构建可迁移发行包，签名密钥由发行人独立保管。"""
 import argparse
 import gzip
+import hashlib
 import json
 import os
 import re
@@ -102,6 +103,46 @@ def sums(files):
     return "".join(h + "  " + n + "\n" for n, h in sorted(files.items())).encode()
 
 
+def oci_identities(archive, images):
+    """Authenticate both classic config IDs and Docker 29 containerd manifest IDs."""
+    index,configs={},{}
+    with tarfile.open(archive,"r|*") as stream:
+        for member in stream:
+            if not member.isfile() or member.size > 1024 * 1024:
+                continue
+            name=member.name
+            if name=="index.json":
+                index=json.loads(stream.extractfile(member).read())
+            elif re.fullmatch(r"blobs/sha256/[0-9a-f]{64}",name):
+                raw=stream.extractfile(member).read()
+                if not raw.startswith(b"{"):
+                    continue
+                try:
+                    blob=json.loads(raw)
+                except (UnicodeError,ValueError):
+                    continue
+                if blob.get("schemaVersion")!=2 or not isinstance(blob.get("config"),dict):
+                    continue
+                digest="sha256:"+hashlib.sha256(raw).hexdigest()
+                if digest!="sha256:"+name.split("/")[-1]:
+                    raise OpsError("镜像清单内容与摘要不符")
+                configs[digest]=blob["config"].get("digest")
+    result={}
+    for desc in index.get("manifests",[]):
+        name=desc.get("annotations",{}).get("io.containerd.image.name","")
+        ref=name.removeprefix("docker.io/library/")
+        if ref not in images or not ref.startswith("eco-cloud:"):
+            continue
+        manifest=desc["digest"]
+        config=configs.get(manifest)
+        if not config or not re.fullmatch("sha256:[a-f0-9]{64}",config) or images[ref] not in (manifest,config):
+            raise OpsError("无法核实已导出应用的 OCI 清单与配置摘要")
+        if ref in result:
+            raise OpsError("镜像归档中出现重复应用标签")
+        result[ref]={"config":config,"manifest":manifest}
+    return result
+
+
 def build_release(args):
     output_dir = Path(args.output).resolve()
     upstream = dict(item.split("=", 1) for item in args.upstream)
@@ -145,6 +186,7 @@ def build_release(args):
             for entry in cloud.glob(pattern):
                 shutil.copyfile(entry, stage / "deploy" / entry.name)
         images = {}
+        identities = {}
         if args.image:
             folder = stage / "offline"
             folder.mkdir()
@@ -156,6 +198,7 @@ def build_release(args):
                     shutil.copyfileobj(process.stdout, sink, length=1024 * 1024)
                 if process.wait():
                     raise OpsError("镜像归档失败")
+            identities = oci_identities(folder / "images.tar.gz", images)
         if args.wheelhouse:
             folder = stage / "offline/wheels"
             folder.mkdir(parents=True)
@@ -168,7 +211,7 @@ def build_release(args):
         manifest = {"format": "eco-cloud/release-v1", "application_version": version,
                     "channel": "candidate" if "-" in version else "stable",
                     "protocol": 1, "control_schema": 1, "data_format": 1,
-                    "source_commit": source_commit, "sources": sources, "images": images,
+                    "source_commit": source_commit, "sources": sources, "images": images, "oci_identities": identities,
                     "files": list_checks(stage)}
         private_write(stage / MANIFEST, encoded(manifest))
         private_write(stage / SUMS, sums(manifest["files"] | {MANIFEST: digest(stage / MANIFEST)}))

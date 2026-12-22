@@ -38,3 +38,7 @@ python3 tests/browser/web_smoke.py
 - 初次在 VFS 运行中用第二个容器验证模型配置曾耗尽磁盘。改为从 stdin 向现有容器传入待检清单和非空密钥变量名，验证后仅重建无状态服务。重新演练成功。初版后台读回配置类型错误已修复并回归。
 - ESP8266 诊断固件在 PlatformIO espressif8266 4.2.1、esp12e 下交叉编译成功。Flash 436099 字节，静态 RAM 30752 字节。协议模拟与真实固件编译分开验收，硬件均未刷写。
 - 服务器实际验收还需执行 `python3 tests/release_smoke.py 归档路径 公钥路径`，该命令创建临时独立 Compose 实例并回收自身的服务，不能替代全新 OS 引导及重启验收。详见 docs/ACCEPTANCE_RC2.md。
+
+### Ubuntu 新机首轮定位
+
+QEMU 软件虚拟机，Ubuntu 24.04.5 x86_64 官方镜像，2 vCPU、2048 MiB、40 GiB 虚拟盘，无预装 Docker。上轮安装在 Docker 29.10.2 / Compose 5.8.1 导入阶段被拒绝。构建端经典存储驱动报告配置摘要，Ubuntu containerd 报告 OCI manifest 摘要。复核原始镜像归档，实测返回的 d11ef9d25a77… 与对应 OCI 清单一致。修复版在打包时校验 OCI 清单和配置摘要的关联并一同签名。安装器仅接受该镜像已签名的两种标识。补测两个合法 ID 和无关摘要拒绝，部署及签名测试共 7 项通过。新机最终复测记录随发行包外附。

@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | PASS | 解包签名、篡改单和包被拒绝 | tests/test_release_guard.py 和受管安装演练 |
 | PASS | 预构建镜像、预置 Docker 的新实例、管理员登录、同版本重跑 | Debian 13 隔离容器，原磁盘耗尽已修复 |
-| BLOCKED | 最终归档在纯净 Ubuntu 24.04 首装至开机自启 | 冻结时隔离机已开始安装 Docker，最终验收须看包外报告 |
+| BLOCKED | 最终归档在纯净 Ubuntu 24.04 首装至开机自启 | 首次测试发现 Docker 29 标识差异并已修复，最终验收须看包外报告 |
 | PASS | 单域和分域参数、WSS 地址过滤、配置失败回退 | tests/test_server_setup.py |
 | BLOCKED | 公网 DNS、真实 HTTPS/WSS、证书续期、远端主机重启 | 需获授权的域名及独立目标服务器 |
 | PASS | 管理员模型配置、轮换、加密保存和权限 | tests/test_model_admin.py 及浏览器实测 |

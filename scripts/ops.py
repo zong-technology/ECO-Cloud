@@ -178,7 +178,7 @@ class Instance:
         out = self.compose("ps", "--status", "running", "--services", capture_output=True, text=True)
         return self.unit in out.stdout.splitlines()
 
-    def health(self, timeout=45):
+    def health(self, timeout=150):
         end = time.monotonic() + timeout
         while time.monotonic() < end:
             if self.native and not self.process():
@@ -344,18 +344,25 @@ def prepare_image(instance, release=None, offline=False):
             cwd=instance.code)
         return
     image = instance.state["image"]
-    images = json.loads((release / "manifests/release.json").read_bytes())["images"] if release else {}
+    manifest = json.loads((release / "manifests/release.json").read_bytes()) if release else {}
+    images = manifest.get("images", {})
+    accepted = {images[image]} if image in images else set()
+    identities = manifest.get("oci_identities", {}).get(image)
+    if identities:
+        if set(identities) != {"config","manifest"} or images.get(image) not in identities.values():
+            raise OpsError("发行镜像标识链不一致")
+        accepted.update(identities.values())
     archive = next((release / "offline" / name for name in ("images.tar.gz", "images.tar")
                     if (release / "offline" / name).is_file()), None) if release else None
     loaded = False
     actual = image_id(image)
-    if release and image in images and actual != images[image]:
+    if release and image in images and actual not in accepted:
         if archive is None:
             raise OpsError("发行清单登记了镜像，但缺少镜像档案")
         run(["docker", "image", "load", "-i", archive])
         loaded = True
         actual = image_id(image)
-    if image in images and actual != images[image]:
+    if image in images and actual not in accepted:
         raise OpsError("应用镜像 ID 与发行记录不符")
     if actual is None:
         if offline:
