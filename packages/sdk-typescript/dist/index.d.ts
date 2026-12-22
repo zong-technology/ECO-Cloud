@@ -53,5 +53,13 @@ export declare class ECOClient {
             title: string;
         }>;
     }>;
+    tasks(): Promise<Page<{
+        title: string;
+    }>>;
+    engineeringProjects(): Promise<Page<{
+        name: string;
+    }>>;
+    records(project_id: string, kind: "tasks" | "events" | "files" | "tags", q?: string): Promise<Page<Record<string, unknown>>>;
+    streamChat(text: string, onDelta: (text: string) => void, model?: string, consent?: boolean, signal?: AbortSignal): Promise<string>;
 }
 export {};

@@ -101,7 +101,7 @@ def evaluate(diag: Diagnostic, image: Firmware):
 
 def device(request: Request):
     who = lookup(request.app.state.config, bearer(request.headers))
-    if who.kind != "device":
+    if who.kind != "device" or "audio" not in who.scopes:
         raise ApiError(403, "DEVICE_REQUIRED", "需要设备身份")
     request.state.principal = who
     return who

@@ -10,7 +10,7 @@ type Profile = {
   media_ceiling_micro_usd:number; timeout:number;
 };
 type Config = {models:Profile[]; revision:number; daily_micro_usd:number; monthly_micro_usd:number};
-const names = {text:'文字',streaming:'流式输出',reasoning:'推理',vision:'视觉',audio_input:'语音识别',audio_output:'语音合成'};
+const names = {text:'文字',streaming:'流式输出',reasoning:'推理',function_calling:'待办提议',vision:'视觉',audio_input:'语音识别',audio_output:'语音合成'};
 const usd = (n:number)=>n/1e6;
 
 function Editor({token,config,previous,onSaved}:{token:string;config:Config;previous?:Profile;onSaved:(s:string)=>void}){
@@ -54,7 +54,7 @@ function Editor({token,config,previous,onSaved}:{token:string;config:Config;prev
       <label>API Key<input name="key" type="password" autoComplete="new-password" maxLength={4096} required={!previous} placeholder={previous?'留空保留原密钥':'仅提交到当前服务器'}/></label>
     </fieldset>
     <fieldset><legend>02　能力与价格</legend>
-      <div className="provider-checks">{Object.entries(names).filter(([k])=>!deep||['text','streaming','reasoning'].includes(k)).map(([k,label])=>
+      <div className="provider-checks">{Object.entries(names).filter(([k])=>!deep||['text','streaming','reasoning','function_calling'].includes(k)).map(([k,label])=>
         <label key={k} className="admin-inline"><input type="checkbox" checked={caps.includes(k)} onChange={e=>setCaps(e.target.checked?[...caps,k]:caps.filter(c=>c!==k))}/>{label}</label>)}</div>
       {text&&<>{(['input','output'] as const).map((side,i)=><label key={side}>每百万{i?'输出':'输入'} Token（美元）<input name={side} type="number" required min="0.000001" max="1000" step="any" defaultValue={previous?.[side+'_usd_per_million' as 'input_usd_per_million'|'output_usd_per_million']}/></label>)}</>}
       {media&&<label>单次媒体费用上限（美元）<input type="number" name="media" required step="0.000001" min="0.000001" max="100" defaultValue={usd(previous?.media_ceiling_micro_usd??0)}/></label>}

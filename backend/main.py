@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
-from . import auth, system, ota
+from . import auth, system, ota, telemetry
 from .boundary import Boundary, Metrics, error_body
 from .common import ApiError, Config, ROOT, VERSION, init_control
 
@@ -90,6 +90,7 @@ def create_app(config: Config | None = None):
 
     for router in (
         auth.router,
+        telemetry.router,
         system.router,
         home_link.router,
         eco,

@@ -15,6 +15,7 @@ class Options(BaseModel):
 class Chat(Options):
     text: str = Field(min_length=1, max_length=3600)
     reasoning: bool = False
+    propose_task: bool = False
     fallback_models: ModelIds = Field(default_factory=list)
 
 
@@ -31,7 +32,13 @@ class Vision(Options):
     question: str = Field(default="看看这个是什么。", min_length=1, max_length=600)
 
 
+class TaskProposal(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    title: str = Field(min_length=1,max_length=160)
+
+
 class ChatResult(BaseModel):
+    task_proposal: TaskProposal | None = None
     text: str
     mode: str
     model: str

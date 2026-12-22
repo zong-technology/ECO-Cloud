@@ -26,7 +26,7 @@ export async function api<T>(path:string, token:string, options:RequestInit={}):
   return body as T;
 }
 
-export function mutation<T>(path:string, token:string, method:string, value?:unknown, key=crypto.randomUUID()) {
+export function mutation<T>(path:string, token:string, method:string, value?:unknown, key:string=crypto.randomUUID()) {
   return api<T>(path,token,{method,body:value===undefined?undefined:JSON.stringify(value),headers:{'Idempotency-Key':key}});
 }
 

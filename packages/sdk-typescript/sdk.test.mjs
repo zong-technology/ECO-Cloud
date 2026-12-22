@@ -26,3 +26,17 @@ test("权限失败、超时边界与来源检查", async () => {
   await assert.rejects(() => client.projects(), e => e instanceof APIError && e.status === 403)
   await assert.rejects(() => client.request('GET', '//example.invalid'))
 })
+
+test("任务与工程查询保持项目过滤，不向无关地址发送凭据", async () => {
+  const client=new ECOClient("https://api.example.invalid","fixture",async(url,opts)=>{
+    assert.equal(url.origin,"https://api.example.invalid")
+    assert.equal(opts.headers.Authorization,"Bearer fixture")
+    if(url.pathname.endsWith("/events"))assert.equal(url.searchParams.get("project_id"),"P1")
+    return Response.json({items:[]})
+  })
+  await client.tasks()
+  await client.engineeringProjects()
+  await client.records("P1","events")
+  assert.throws(()=>client.records("","tasks"))
+  assert.throws(()=>client.records("P1","../users"))
+})

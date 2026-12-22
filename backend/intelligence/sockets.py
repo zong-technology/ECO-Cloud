@@ -13,6 +13,7 @@ from uuid import uuid4
 from fastapi import WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
 
+from backend import telemetry
 from backend.auth import authenticate_socket, socket_protocol
 from backend.common import ApiError, control, now as timestamp
 from .contracts import Chat, SpeechStart, Vision
@@ -148,6 +149,10 @@ class Session:
         if data.pop("protocol","1.0") != "1.0":
             raise ApiError(422,"PROTOCOL_VERSION","不支持此协议版本")
         kind = data.pop("type", None)
+        light = self.who.kind == "device" and self.who.scopes == {"telemetry"}
+        if light and kind == "status" and self.channel == "device":
+            await self.event(telemetry.acknowledge(self.ws.app.state.config,self.who.id,data))
+            return
         if kind in ("ping","hello"):
             firmware = data.get("firmware")
             if firmware is not None and (not isinstance(firmware,str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,48}",firmware)):
@@ -158,7 +163,11 @@ class Session:
                     db.execute("UPDATE devices SET last_seen=?,firmware=COALESCE(?,firmware) WHERE id=?",
                                (timestamp(),firmware,self.who.id))
                 self.last_seen = now
-            await self.event({"type":"pong" if kind == "ping" else "hello","state":self.state})
+            extra = {"capabilities": sorted(self.who.scopes)} if self.who.kind=="device" else {}
+            await self.event({"type":"pong" if kind == "ping" else "hello","state":self.state,**extra})
+            if light and self.channel=="device":
+                if command := telemetry.pending(self.ws.app.state.config,self.who.id):
+                    await self.event(command)
             return
         if kind == "cancel":
             await self.interrupt()

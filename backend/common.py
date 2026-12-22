@@ -86,6 +86,7 @@ def init_control(config):
             db.executescript(
                 "BEGIN IMMEDIATE;\n" + schema + "\nPRAGMA user_version=1; COMMIT;"
             )
+        db.executescript((ROOT / "database/migrations/device_telemetry_001.sql").read_text())
     if os.name == "posix":
         (config.data_dir / "control.sqlite3").chmod(0o600)
 

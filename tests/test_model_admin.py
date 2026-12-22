@@ -85,6 +85,19 @@ class AdminTests(unittest.TestCase):
             self.assertEqual(res.status_code,502)
             self.assertNotIn(self.secret,res.text)
 
+    def test_tool_is_proposal_only(self):
+        self.profile["capabilities"]=["text","function_calling"]
+        self.assertEqual(self.client.put(CONFIG,headers=self.admin,json=self.change).status_code,200)
+        def upstream(r):
+            name=json.loads(r.content)["tools"][0]["function"]["name"]
+            call={"function":{"name":name,"arguments":json.dumps({"title":"review"})}}
+            return httpx.Response(200,json={"choices":[{"message":{"tool_calls":[call]},"finish_reason":"tool_calls"}]})
+        self.app.state.ai_transport=httpx.MockTransport(upstream)
+        body={"text":"draft","model":"test-web","authorized_models":["test-web"],"propose_task":True}
+        response=self.client.post("/api/v1/eco/chat",headers=self.member,json=body)
+        self.assertEqual(response.json()["task_proposal"],{"title":"review"})
+        self.assertEqual(self.client.get("/api/v1/eco/tasks",headers=self.member).json()["items"],[])
+
     def test_real_loopback_sse_to_websocket(self):
         sent = []
         class Stub(BaseHTTPRequestHandler):

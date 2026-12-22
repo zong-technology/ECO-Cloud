@@ -65,4 +65,56 @@ export class ECOClient {
             throw new Error("须在用户核对项目和内容后明确确认");
         return this.request("POST", `/api/v1/eco/deskbox/proposals/${proposalId}/confirm`, { data: { project_id: projectId, expected_revision: revision, confirmed }, key });
     }
+    tasks() {
+        return this.request("GET", "/api/v1/eco/tasks");
+    }
+    engineeringProjects() {
+        return this.request("GET", "/api/v1/deskbox/projects");
+    }
+    records(project_id, kind, q = "") {
+        if (!project_id || !["tasks", "events", "files", "tags"].includes(kind))
+            throw new Error("工程类别或项目无效");
+        return this.request("GET", "/api/v1/deskbox/" + kind, { query: { project_id, q } });
+    }
+    streamChat(text, onDelta, model = "local-test", consent = false, signal) {
+        if (!this.token)
+            throw new Error("请先登录");
+        const url = new URL("/ws/v1/chat", this.origin);
+        url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+        const token = this.token;
+        return new Promise((resolve, reject) => {
+            signal?.throwIfAborted();
+            const socket = new WebSocket(url, ["eco.v1", "bearer." + token]);
+            const finish = (failure, value = "") => {
+                clearTimeout(timer);
+                signal?.removeEventListener("abort", abort);
+                socket.onclose = null;
+                socket.close();
+                if (failure)
+                    reject(failure);
+                else
+                    resolve(value);
+            };
+            const abort = () => finish(new DOMException("已中断", "AbortError"));
+            const timer = setTimeout(() => finish(new Error("等待模型响应超时")), 125000);
+            signal?.addEventListener("abort", abort, { once: true });
+            socket.onclose = () => finish(new Error("连接断开，未收到完整回执"));
+            socket.onmessage = e => {
+                try {
+                    const m = JSON.parse(e.data);
+                    if (m.type === "ready")
+                        socket.send(JSON.stringify({ protocol: "1.0", type: "chat", text, model, authorized_models: consent ? [model] : [] }));
+                    if (m.type === "delta")
+                        onDelta(m.text);
+                    if (m.type === "done")
+                        finish(undefined, m.text);
+                    if (m.type === "error")
+                        finish(new APIError(0, m.code, m.message, m.request_id));
+                }
+                catch {
+                    finish(new Error("对话响应处理失败"));
+                }
+            };
+        });
+    }
 }

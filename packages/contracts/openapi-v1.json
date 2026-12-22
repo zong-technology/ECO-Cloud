@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ECO Cloud",
-    "version": "1.0.0-rc.1"
+    "version": "1.0.0-rc.2"
   },
   "paths": {
     "/api/v1/auth": {
@@ -408,6 +408,98 @@
                     "type": "boolean"
                   },
                   "title": "Response Revoke Api V1 Devices  Did  Delete"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/devices/{did}/telemetry": {
+      "get": {
+        "tags": [
+          "设备诊断"
+        ],
+        "summary": "Read",
+        "operationId": "read_api_v1_devices__did__telemetry_get",
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "did",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Did"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "设备诊断"
+        ],
+        "summary": "Request Report",
+        "operationId": "request_report_api_v1_devices__did__telemetry_post",
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "did",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Did"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot"
                 }
               }
             }
@@ -5749,6 +5841,78 @@
         ]
       }
     },
+    "/api/v1/models/config": {
+      "get": {
+        "tags": [
+          "AI、语音与视觉",
+          "服务器模型配置"
+        ],
+        "summary": "Read Settings",
+        "operationId": "read_settings_api_v1_models_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "AI、语音与视觉",
+          "服务器模型配置"
+        ],
+        "summary": "Update Settings",
+        "operationId": "update_settings_api_v1_models_config_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Change"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ]
+      }
+    },
     "/api/v1/models": {
       "get": {
         "tags": [
@@ -6507,6 +6671,54 @@
         ],
         "title": "Call"
       },
+      "Change": {
+        "properties": {
+          "profile": {
+            "$ref": "#/components/schemas/ManagedProfile-Input"
+          },
+          "api_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4096,
+                "minLength": 1,
+                "format": "password",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Key"
+          },
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Expected Revision"
+          },
+          "daily_micro_usd": {
+            "type": "integer",
+            "maximum": 100000000000.0,
+            "minimum": 0.0,
+            "title": "Daily Micro Usd"
+          },
+          "monthly_micro_usd": {
+            "type": "integer",
+            "maximum": 100000000000.0,
+            "minimum": 0.0,
+            "title": "Monthly Micro Usd"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "profile",
+          "expected_revision",
+          "daily_micro_usd",
+          "monthly_micro_usd"
+        ],
+        "title": "Change"
+      },
       "Chat": {
         "properties": {
           "model": {
@@ -6546,6 +6758,11 @@
             "title": "Reasoning",
             "default": false
           },
+          "propose_task": {
+            "type": "boolean",
+            "title": "Propose Task",
+            "default": false
+          },
           "fallback_models": {
             "items": {
               "type": "string",
@@ -6565,6 +6782,16 @@
       },
       "ChatResult": {
         "properties": {
+          "task_proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskProposal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "text": {
             "type": "string",
             "title": "Text"
@@ -6808,6 +7035,15 @@
               "node"
             ],
             "title": "Kind"
+          },
+          "profile": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "esp8266"
+            ],
+            "title": "Profile",
+            "default": "standard"
           }
         },
         "additionalProperties": false,
@@ -6833,6 +7069,15 @@
               "node"
             ],
             "title": "Kind"
+          },
+          "profile": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "esp8266"
+            ],
+            "title": "Profile",
+            "default": "standard"
           },
           "id": {
             "type": "string",
@@ -7407,6 +7652,296 @@
           "password"
         ],
         "title": "Login"
+      },
+      "ManagedProfile-Input": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$",
+            "title": "Id"
+          },
+          "provider": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Provider"
+          },
+          "adapter": {
+            "type": "string",
+            "enum": [
+              "deepseek",
+              "openai",
+              "test"
+            ],
+            "title": "Adapter"
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Model"
+          },
+          "capabilities": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "text",
+                "reasoning",
+                "vision",
+                "audio_input",
+                "audio_output",
+                "embedding",
+                "function_calling",
+                "streaming",
+                "structured_output"
+              ]
+            },
+            "type": "array",
+            "uniqueItems": true,
+            "title": "Capabilities"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "base_url": {
+            "type": "string",
+            "title": "Base Url",
+            "default": ""
+          },
+          "key_env": {
+            "type": "string",
+            "pattern": "^(|[A-Z][A-Z0-9_]{0,63})$",
+            "title": "Key Env",
+            "default": ""
+          },
+          "timeout": {
+            "type": "number",
+            "maximum": 120.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Timeout",
+            "default": 30
+          },
+          "max_output": {
+            "type": "integer",
+            "maximum": 4096.0,
+            "minimum": 16.0,
+            "title": "Max Output",
+            "default": 512
+          },
+          "context_bytes": {
+            "type": "integer",
+            "maximum": 32000.0,
+            "minimum": 2048.0,
+            "title": "Context Bytes",
+            "default": 8192
+          },
+          "input_usd_per_million": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Input Usd Per Million",
+            "default": "0"
+          },
+          "output_usd_per_million": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Output Usd Per Million",
+            "default": "0"
+          },
+          "media_ceiling_micro_usd": {
+            "type": "integer",
+            "maximum": 100000000.0,
+            "minimum": 0.0,
+            "title": "Media Ceiling Micro Usd",
+            "default": 0
+          },
+          "tts_voice": {
+            "type": "string",
+            "maxLength": 48,
+            "minLength": 1,
+            "title": "Tts Voice",
+            "default": "alloy"
+          },
+          "output_rate": {
+            "type": "integer",
+            "maximum": 48000.0,
+            "minimum": 8000.0,
+            "title": "Output Rate",
+            "default": 24000
+          },
+          "rank": {
+            "type": "integer",
+            "maximum": 999.0,
+            "minimum": 0.0,
+            "title": "Rank",
+            "default": 100
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "provider",
+          "adapter",
+          "model",
+          "capabilities"
+        ],
+        "title": "ManagedProfile"
+      },
+      "ManagedProfile-Output": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$",
+            "title": "Id"
+          },
+          "provider": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Provider"
+          },
+          "adapter": {
+            "type": "string",
+            "enum": [
+              "deepseek",
+              "openai",
+              "test"
+            ],
+            "title": "Adapter"
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Model"
+          },
+          "capabilities": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "text",
+                "reasoning",
+                "vision",
+                "audio_input",
+                "audio_output",
+                "embedding",
+                "function_calling",
+                "streaming",
+                "structured_output"
+              ]
+            },
+            "type": "array",
+            "uniqueItems": true,
+            "title": "Capabilities"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "base_url": {
+            "type": "string",
+            "title": "Base Url",
+            "default": ""
+          },
+          "key_env": {
+            "type": "string",
+            "pattern": "^(|[A-Z][A-Z0-9_]{0,63})$",
+            "title": "Key Env",
+            "default": ""
+          },
+          "timeout": {
+            "type": "number",
+            "maximum": 120.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Timeout",
+            "default": 30
+          },
+          "max_output": {
+            "type": "integer",
+            "maximum": 4096.0,
+            "minimum": 16.0,
+            "title": "Max Output",
+            "default": 512
+          },
+          "context_bytes": {
+            "type": "integer",
+            "maximum": 32000.0,
+            "minimum": 2048.0,
+            "title": "Context Bytes",
+            "default": 8192
+          },
+          "input_usd_per_million": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Input Usd Per Million",
+            "default": "0"
+          },
+          "output_usd_per_million": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Output Usd Per Million",
+            "default": "0"
+          },
+          "media_ceiling_micro_usd": {
+            "type": "integer",
+            "maximum": 100000000.0,
+            "minimum": 0.0,
+            "title": "Media Ceiling Micro Usd",
+            "default": 0
+          },
+          "tts_voice": {
+            "type": "string",
+            "maxLength": 48,
+            "minLength": 1,
+            "title": "Tts Voice",
+            "default": "alloy"
+          },
+          "output_rate": {
+            "type": "integer",
+            "maximum": 48000.0,
+            "minimum": 8000.0,
+            "title": "Output Rate",
+            "default": 24000
+          },
+          "rank": {
+            "type": "integer",
+            "maximum": 999.0,
+            "minimum": 0.0,
+            "title": "Rank",
+            "default": 100
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "provider",
+          "adapter",
+          "model",
+          "capabilities"
+        ],
+        "title": "ManagedProfile"
       },
       "MemoryCreate": {
         "properties": {
@@ -9072,6 +9607,37 @@
         ],
         "title": "Session"
       },
+      "Settings": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ManagedProfile-Output"
+            },
+            "type": "array",
+            "title": "Models"
+          },
+          "daily_micro_usd": {
+            "type": "integer",
+            "title": "Daily Micro Usd"
+          },
+          "monthly_micro_usd": {
+            "type": "integer",
+            "title": "Monthly Micro Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision",
+          "models",
+          "daily_micro_usd",
+          "monthly_micro_usd"
+        ],
+        "title": "Settings"
+      },
       "Single_MemoryDoc_": {
         "properties": {
           "item": {
@@ -9095,6 +9661,104 @@
           "item"
         ],
         "title": "Single[TaskDoc]"
+      },
+      "Snapshot": {
+        "properties": {
+          "device_id": {
+            "type": "string",
+            "title": "Device Id"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "expires": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires"
+          },
+          "acknowledged": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged"
+          },
+          "free_heap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free Heap"
+          },
+          "rssi": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rssi"
+          },
+          "uptime": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uptime"
+          },
+          "sampled_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sampled At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "device_id",
+          "request_id",
+          "expires",
+          "acknowledged",
+          "free_heap",
+          "rssi",
+          "uptime",
+          "sampled_at"
+        ],
+        "title": "Snapshot"
       },
       "Status": {
         "properties": {
@@ -9867,6 +10531,22 @@
           "revision"
         ],
         "title": "TaskPatch"
+      },
+      "TaskProposal": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Title"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "TaskProposal"
       },
       "TaskRevision": {
         "properties": {

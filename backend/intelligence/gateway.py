@@ -19,7 +19,7 @@ from backend.common import ApiError
 from backend.upstream.context import build_context
 from backend.upstream.models import GatewayError, OpenAICompatible
 from backend.upstream.settings import Personality
-from .contracts import Chat, Vision
+from .contracts import Chat, Vision, TaskProposal
 from .registry import registry
 
 MAX_IMAGE = 512 * 1024
@@ -80,7 +80,16 @@ def transport(conn, profile):
     return httpx.AsyncHTTPTransport(retries=1, trust_env=False)
 
 
-async def generate(conn, owner, profile, messages, *, capability="text", probe=False):
+TASK_TOOL = {"type":"function","function":{"name":"suggest_task",
+    "description":"只提议生活待办。尚未写入，须用户查看后手动确认。",
+    "parameters":{"type":"object","properties":{"title":{"type":"string","maxLength":160}},
+                  "required":["title"],"additionalProperties":False}}}
+
+
+async def generate(conn, owner, profile, messages, *, capability="text", probe=False, proposals=None):
+    tool = TASK_TOOL if proposals is not None else None
+    if tool and "function_calling" not in profile.capabilities:
+        raise ApiError(422,"MODEL_CAPABILITY","所选模型不支持待办提议")
     reg = registry(conn)
     key = profile.key()  # Missing credentials do not consume the budget.
     config = {"model":profile.model,"stream":"streaming" in profile.capabilities,
@@ -91,6 +100,8 @@ async def generate(conn, owner, profile, messages, *, capability="text", probe=F
         ceiling = profile.media_ceiling_micro_usd
     else:
         units = len(json.dumps(messages,ensure_ascii=False).encode("utf-8")) + 256
+        if tool:
+            units += len(json.dumps(tool).encode()) + 128
         ceiling = profile.price(units, profile.max_output)
     receipt = reg.reserve(owner,profile,capability,ceiling)
     usage, status = None, "interrupted"
@@ -106,7 +117,17 @@ async def generate(conn, owner, profile, messages, *, capability="text", probe=F
                 yield part
         else:
             length = 0
-            async for event in OpenAICompatible().generate(config,key,messages,transport=transport(conn, profile),probe=probe):
+            async for event in OpenAICompatible().generate(config,key,messages,transport=transport(conn, profile),probe=probe,tool=tool):
+                if event.call:
+                    if proposals is None or event.call.name != "suggest_task":
+                        raise ApiError(502,"TOOL_DENIED","模型请求了未经授权的工具")
+                    try:
+                        proposal = TaskProposal.model_validate_json(event.call.arguments)
+                    except ValueError:
+                        raise ApiError(502,"TOOL_INVALID","待办提议字段无效") from None
+                    proposals.append(proposal.model_dump())
+                    length += 1
+                    yield "已生成待办提议，确认后才会保存。"
                 if event.usage:
                     usage = event.usage
                 if event.text:
@@ -143,11 +164,12 @@ async def chat(conn, owner, body: Chat, emit, *, history=(), probe=False):
             choices.append(fallback)
     chunks = []
     for index, profile in enumerate(choices):
+        proposals = [] if body.propose_task else None
         try:
-            async for part in generate(conn,owner,profile,messages,capability=capability,probe=probe):
+            async for part in generate(conn,owner,profile,messages,capability=capability,probe=probe,proposals=proposals):
                 chunks.append(part)
                 await emit({"type":"delta","text":part,"mode":profile.mode,"model":profile.id})
-            return {"text":"".join(chunks),"mode":profile.mode,"model":profile.id,
+            return {**({"task_proposal":proposals[0]} if proposals else {}),"text":"".join(chunks),"mode":profile.mode,"model":profile.id,
                     "memory_status":memory_status,"request_id":request_id(conn)}
         except ApiError as exc:
             if chunks or exc.code not in {"MODEL_FAILURE","MODEL_TIMEOUT"} or index + 1 == len(choices):

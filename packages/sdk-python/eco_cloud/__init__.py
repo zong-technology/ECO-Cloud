@@ -85,3 +85,55 @@ class Client:
             raise ValueError("须在用户核对项目和内容后明确确认")
         return self.request("POST", f"/api/v1/eco/deskbox/proposals/{proposal_id}/confirm",
                             data={"project_id": project_id, "expected_revision": revision, "confirmed": True}, key=key)
+
+    def stream_chat(self, text, *, model="local-test", authorized_models=(), share_memory=False,
+                    propose_task=False, timeout=60):
+        """迭代 delta、done 事件。关闭生成器会断开，不重放已提交的模型请求。"""
+        import json
+        from websockets.sync.client import connect
+        if not self._token:
+            raise ValueError("请先登录")
+        url = str(self._client.base_url).rstrip("/").replace("http", "ws", 1)
+        with connect(url+"/ws/v1/chat", additional_headers={"Authorization":"Bearer "+self._token},
+                     open_timeout=10, close_timeout=3, proxy=None, max_size=256*1024) as socket:
+            if json.loads(socket.recv(timeout=timeout)).get("type") != "ready":
+                raise RuntimeError("对话协议握手失败")
+            socket.send(json.dumps({"type":"chat","protocol":"1.0","text":text,"model":model,
+                                     "share_memory":share_memory,"propose_task":propose_task,
+                                     "authorized_models":list(authorized_models)}))
+            while True:
+                event=json.loads(socket.recv(timeout=timeout))
+                if event["type"]=="error":
+                    raise APIError(None,event["code"],event["message"],event.get("request_id"))
+                if event["type"] in ("delta","done"):
+                    yield event
+                if event["type"]=="done":
+                    return
+
+    def tasks(self):
+        return self.request("GET","/api/v1/eco/tasks")
+
+    def create_task(self,title,*,confirmed,key):
+        if confirmed is not True or not key:
+            raise ValueError("请核对生活待办并提供幂等键")
+        return self.request("POST","/api/v1/eco/tasks",data={"title":title},key=key)
+
+    def engineering_projects(self):
+        return self.request("GET","/api/v1/deskbox/projects")
+
+    def engineering_records(self,project_id,kind,*,q=""):
+        if not project_id or kind not in {"tasks","events","files","tags","instruments","analysis"}:
+            raise ValueError("请指定项目与受支持的工程类别")
+        return self.request("GET","/api/v1/deskbox/"+kind,params={"project_id":project_id,"q":q})
+
+    def engineering_tool(self,project_id,tool,*,confirmed,q=""):
+        if confirmed is not True or not project_id:
+            raise ValueError("请确认项目和只读工具")
+        return self.request("POST","/api/v1/deskbox/mcp/call",data={
+            "tool":tool,"project_id":project_id,"q":q,"confirmed":True})
+
+    def logout(self):
+        try:
+            return self.request("POST","/api/v1/auth/logout")
+        finally:
+            self._token=None

@@ -1,5 +1,5 @@
-const NAME = 'eco-shell-c73203e87762dec9';
-const files = ["/assets/Admin-CYmimAUG.css","/assets/Admin-Cqs7gki7.js","/assets/Desk-Bul7SF5W.css","/assets/Desk-DY-O8WLJ.js","/assets/Eco-6E0Btw4A.js","/assets/Models-CwGXWWA-.js","/assets/index-CQNVgdsm.js","/assets/index-rUVOm264.css","/assets/plus-DPvNvaMd.js","/assets/scan-line-LhWdlTza.js","/assets/icon.svg","/assets/workspace-alpine.webp","/assets/pcm.js","/assets/manifest.webmanifest"];
+const NAME = 'eco-shell-ce9f5704039762dc';
+const files = ["/assets/Admin-CYmimAUG.css","/assets/Admin-DogUXB6H.js","/assets/Desk-BbXTQKAt.js","/assets/Desk-Bul7SF5W.css","/assets/Eco-CNuUWgAZ.js","/assets/Models-D8tC9ocW.js","/assets/index-CwNz4jIH.js","/assets/index-rUVOm264.css","/assets/plus-BnNzfujO.js","/assets/scan-line-Brx-Iq9D.js","/assets/icon.svg","/assets/workspace-alpine.webp","/assets/pcm.js","/assets/manifest.webmanifest"];
 const scopePaths = new Set(['/', '/eco', '/deskbox', '/admin']);
 self.addEventListener('install', event => event.waitUntil((async () => {
   const cache = await caches.open(NAME);

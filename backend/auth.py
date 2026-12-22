@@ -61,6 +61,7 @@ class Session(BaseModel):
 class DeviceInput(Input):
     name: str = Field(min_length=1, max_length=80)
     kind: Literal["device", "node"]
+    profile: Literal["standard","esp8266"] = "standard"
 
 
 class DeviceView(DeviceInput):
@@ -149,17 +150,20 @@ def lookup(config, token):
         raise ApiError(401, "UNAUTHORIZED", "需要有效的身份凭据")
     with control(config) as db:
         row = db.execute(
-            """SELECT u.id AS uid,u.username,u.role,d.id AS did,d.kind
+            """SELECT u.id AS uid,u.username,u.role,d.id AS did,d.kind,ld.device_id AS light
             FROM tokens t LEFT JOIN devices d ON d.id=t.device_id
+            LEFT JOIN light_devices ld ON ld.device_id=d.id
             JOIN users u ON u.id=coalesce(t.user_id,d.owner_id)
             WHERE t.digest=? AND t.expires>? AND u.enabled=1 AND coalesce(d.revoked,0)=0""",
             (digest(token), int(time.time())),
         ).fetchone()
     if not row:
         raise ApiError(401, "UNAUTHORIZED", "凭据无效、已过期或已吊销")
-    uid, name, role, did, kind = row
+    uid, name, role, did, kind, light = row
     if did:
         scopes = {"audio", "vision", "telemetry"} if kind == "device" else {"node:sync"}
+        if light:
+            scopes = {"telemetry"}
         return Principal(did, uid, name, kind, kind, frozenset(scopes))
     return Principal(
         uid,
@@ -309,7 +313,8 @@ def devices(request: Request, user: Principal = Depends(current_user)):
             "items": [
                 dict(r)
                 for r in db.execute(
-                    "SELECT * FROM devices WHERE owner_id=? ORDER BY created_at",
+                    "SELECT d.*,CASE WHEN l.device_id IS NULL THEN 'standard' ELSE 'esp8266' END AS profile "
+                    "FROM devices d LEFT JOIN light_devices l ON l.device_id=d.id WHERE owner_id=? ORDER BY created_at",
                     (user.id,),
                 )
             ]
@@ -322,6 +327,10 @@ def provision(db, data, owner):
         "INSERT INTO devices(id,owner_id,name,kind,created_at) VALUES(?,?,?,?,?)",
         (did, owner, data.name, data.kind, now()),
     )
+    if data.profile == "esp8266":
+        if data.kind != "device":
+            raise ApiError(422, "PROFILE_KIND", "轻量设备不能使用节点身份")
+        db.execute("INSERT INTO light_devices(device_id) VALUES(?)", (did,))
     return {"id": did, "token": issue(db, device_id=did), "expires_in": DEVICE_TTL}
 
 
@@ -368,7 +377,8 @@ def approve(data: Approval, request: Request, user: Principal = Depends(current_
         db.execute("DELETE FROM pairings WHERE device_id=?", (row[0],))
         audit(db, "device.paired", user.id, row[0])
         return dict(
-            db.execute("SELECT * FROM devices WHERE id=?", (row[0],)).fetchone()
+            db.execute("SELECT d.*,CASE WHEN l.device_id IS NULL THEN 'standard' ELSE 'esp8266' END AS profile "
+                       "FROM devices d LEFT JOIN light_devices l ON l.device_id=d.id WHERE d.id=?", (row[0],)).fetchone()
         )
 
 

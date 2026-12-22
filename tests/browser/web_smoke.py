@@ -196,6 +196,16 @@ def browser_tests(address, password, evidence):
             p.get_by_role("button", name="保存项目", exact=True).click()
             expect(p.get_by_role("button", name="编辑项目 合成工程工作区", exact=True)).to_be_visible()
             passed("DeskBox 创建并读回真实项目")
+            import runpy
+            sdk = runpy.run_path(str(ROOT / "scripts/client-check.py"))
+            sdk["check"](address, "browser-operator", password)
+            with sdk["Client"](address) as client:
+                client.login("browser-operator",password)
+                projects=client.engineering_projects()["items"]
+                assert projects[0]["data"]["name"]=="合成工程工作区"
+                assert client.engineering_tool(projects[0]["id"],"project_summary",confirmed=True)["project_id"]==projects[0]["id"]
+                client.logout()
+            passed("独立 SDK 会话读取 Web 创建的项目、流式对话和授权工程汇总")
             p.get_by_role("button",name="DeskBox 工程工作台",exact=True).click()
             p.get_by_role("button",name="Cloud 运维管理",exact=True).click()
             expect(p.locator("main h1")).to_be_visible()
