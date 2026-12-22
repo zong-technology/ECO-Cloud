@@ -20,3 +20,9 @@ P0 已在隔离的 Docker VFS 环境验证签名包导入、管理员登录、�
 P2 已验证管理台 16 个浏览器场景、独立 SDK 会话、设备和网关受影响路径。ESP8266 只读诊断目标已在 PlatformIO 交叉编译，Flash 436099 字节、静态 RAM 30752 字节。新增独立的 light_devices 扩展表保留原设备权限。仅使用合成任务、项目和本地供应商回环。真实硬件与原生终端测试仍需授权环境。
 
 P3 阶段已冻结 RC2 候选。受影响模块 31 项、Web 16 个场景、TypeScript SDK 3 项、原生升级与恢复 5 组动作通过。详细状态见 docs/ACCEPTANCE_RC2.md。包外报告记录最终归档验证和 Ubuntu 隔离机结果。仍需单独验收真实终端、付费供应商、真实网络及异地恢复。
+
+## RC2 健康探针修订断点
+
+旧包 `777a0e3` 重启探针失败，禁止视为验收通过。签名修订标签 `v1.0.0-rc.2-health.1` 指向 `f17daf6`，镜像内容不变，探针上限仍为 5 秒，实际修订状态以 [独立验收报告](docs/RC2_HEALTH_ACCEPTANCE.md) 为准。归档后新增迁移验证工具与补充文档，Git bundle 同时保留修订标签和最新分支。
+
+原 Ubuntu 虚拟机独立磁盘层完成升级与整机重启，受管实例双重检查通过。Debian 独立迁移目标首次因 VFS 空间不足未启动，腾出空间后在原恢复目录启动并读回数据，测试后移除临时容器保留恢复数据。新测试入口为 scripts/acceptance-check.py、tests/after_migration.py、tests/browser/restored_web.py 和 tests/test_restored_node.py。6 个恢复后的浏览器场景、双 SDK、两种设备模拟与 WSS 节点隔离恢复通过。真实供应商、端侧和现场环境 BLOCKED。后续优先完善 VFS 磁盘容量预检并逐项核对实机条件。
