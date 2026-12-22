@@ -7,6 +7,7 @@ import secrets
 import socket
 import subprocess
 import tempfile
+import time
 from urllib.request import Request, urlopen
 
 def exercise(archive,key,installer):
@@ -57,6 +58,18 @@ def exercise(archive,key,installer):
             print("PASS 首次管理员、三入口、模型配置、任务写入",flush=True)
             print("服务 RSS 字节",m["memory_rss_bytes"],"进程 CPU %",m["cpu_percent"],flush=True)
             state=(instance/"instance.json").read_bytes()
+            project = json.loads(state)["project"]
+            for _ in range(60):
+                status = subprocess.check_output(
+                    ["docker", "ps", "--filter", f"label=com.docker.compose.project={project}",
+                     "--filter", "label=com.docker.compose.service=api", "--filter", "health=healthy",
+                     "--format", "{{.ID}}"], env=env, text=True)
+                if status.strip():
+                    break
+                time.sleep(2)
+            else:
+                raise AssertionError("Docker 健康探针未通过")
+            print("PASS Docker 内部探针 healthy", flush=True)
             deploy()
             assert (instance/"instance.json").read_bytes()==state
             assert (instance/"secrets/bootstrap").read_text().strip()==password

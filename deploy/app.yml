@@ -30,10 +30,22 @@ services:
         bind: {create_host_path: false}
     secrets: [queue_key]
     healthcheck:
-      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://127.0.0.1:8780/api/v1/health',timeout=3).close()"]
+      # Python 隔离启动，避免慢磁盘和虚拟 CPU 上加载站点包。仍需收到 HTTP 200。
+      test:
+        - CMD
+        - python
+        - -IS
+        - -c
+        - >-
+          import socket;
+          s=socket.create_connection(('127.0.0.1',8780),3);
+          s.sendall(b'GET /api/v1/health HTTP/1.0\r\nHost: localhost\r\n\r\n');
+          status=s.makefile('rb').readline(128).split();
+          s.close();
+          raise SystemExit(0 if status[:2] in ([b'HTTP/1.1',b'200'],[b'HTTP/1.0',b'200']) else 1)
       interval: 25s
-      timeout: 5s
-      start_period: 10s
+      timeout: 25s
+      start_period: 90s
       retries: 3
     mem_limit: ${ECO_APP_MEMORY:-512m}
     pids_limit: 96
