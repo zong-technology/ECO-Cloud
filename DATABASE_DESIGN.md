@@ -43,3 +43,5 @@ SQLite 写事务使用 BEGIN IMMEDIATE。PostgreSQL 按产品和用户获取事�
 ## 实测口径
 
 SQLite 本地契约 5 项通过。使用隔离的 postgres:16.11-bookworm 实例复跑同一套可移植用例 4 项通过，覆盖并发幂等、授权条件、跨项目隔离、历史与删除、分块恢复、校验、文档续版及确定性分页。未来 Schema 的启动拒绝在 SQLite 上验证。未在用户已有 SQLite 或生产 Postgres 上执行自动迁移。可选 pgvector 与大量历史记录下的专用索引留作后续升级。
+
+RC2 在控制库 v1 中通过 device_telemetry_001.sql 幂等增加 light_devices。仅 lightweight 终端有记录，关联 devices.id，保留单条有时限的诊断请求和最近确认的状态。旧客户端的默认身份保持不变。控制库备份包含此表。后台模型配置独立于业务库，在实例 secrets/web/catalog.enc 保存密文，独立密钥 secrets/model_key 通过只读挂载提供。此目录只进入单独的加密配置备份。

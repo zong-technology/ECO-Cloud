@@ -29,3 +29,12 @@ python3 tests/browser/web_smoke.py
 - 四份 Compose 通过 config 检查，Caddy 配置通过容器内校验。默认构建路径遇到 vfs 磁盘容量限制，经宿主发布 .NET Reader 与本地锁定轮包完成应用镜像构建。使用该镜像经过 Compose 安装、网关健康检查和 DeskBox 页面读取，已归档应用镜像。
 - ESP32-S3 PlatformIO 目标实际交叉编译通过。程序段 883453 字节，静态 RAM 74316 字节，实物外设与 OTA 待验收。
 - pip-audit 和 npm audit 本次扫描分别返回无已知漏洞和前端生产依赖零告警。
+
+## RC2 本轮补充
+
+- 仅针对受影响的网关、权限、设备、Home Node、AI 和部署执行 `.venv/bin/python -m unittest -v tests.test_release_guard tests.test_ops_backup tests.test_server_setup tests.test_model_admin tests.test_gateway tests.test_light_device tests.test_intelligence tests.test_node_link`。31 项通过，30.751 秒，无跳过。未重新统计 RC1 的独立 PostgreSQL 结果。
+- `python3 tests/browser/web_smoke.py` 共 16 个场景通过。覆盖服务器模型新增、密钥不回显、独立 Python SDK 会话与 Web 共用项目、只读工程摘要和深浅主题。TypeScript SDK 3 项测试通过，三个 Web 入口编译通过。
+- `.venv/bin/python -m tests.upgrade_drill` 在独立目录验证五组操作，包含新服务启动失败、正常升级、加密恢复、业务迁移与显式回滚。初版演练脚本使用了错误的 HTTPX headers 参数，修复后全流程通过。
+- 初次在 VFS 运行中用第二个容器验证模型配置曾耗尽磁盘。改为从 stdin 向现有容器传入待检清单和非空密钥变量名，验证后仅重建无状态服务。重新演练成功。初版后台读回配置类型错误已修复并回归。
+- ESP8266 诊断固件在 PlatformIO espressif8266 4.2.1、esp12e 下交叉编译成功。Flash 436099 字节，静态 RAM 30752 字节。协议模拟与真实固件编译分开验收，硬件均未刷写。
+- 服务器实际验收还需执行 `python3 tests/release_smoke.py 归档路径 公钥路径`，该命令创建临时独立 Compose 实例并回收自身的服务，不能替代全新 OS 引导及重启验收。详见 docs/ACCEPTANCE_RC2.md。

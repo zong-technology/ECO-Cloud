@@ -15,4 +15,4 @@
 | 原生 Windows、真实 fnOS、生产容器部署 | 已实现未测试 | 目标环境联调与载荷验收待办 |
 | pgvector、持续推送、S3、自动运行任意工具、全双工 | 尚未实现 | 产品边界和后续阶段见已知问题 |
 
-Cloud `1.0.0-rc.1` 使用 REST v1 与事件和设备协议 1.0、控制库和业务迁移 1、备份 data-v1。前端、设备与节点解析相同主版本。上游复用提交的完整 SHA 见 manifests/upstream.json。
+Cloud `1.0.0-rc.2` 使用 REST v1 与事件和设备协议 1.0、控制库和业务迁移 1、备份 data-v1。前端、设备与节点解析相同主版本。上游复用提交的完整 SHA 见 manifests/upstream.json。

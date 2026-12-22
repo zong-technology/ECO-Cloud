@@ -1,5 +1,7 @@
 # ECO Cloud V1.0 RC2
 
+新机首装请先读 [中文安装与多端接入](docs/RC2_QUICKSTART.md)，逐项状态见 [验收矩阵](docs/ACCEPTANCE_RC2.md)。
+
 ECO 生活助手、DeskBox 工程工作台和独立 Cloud 管理台。单机使用 SQLite。Cloud + NAS 模式由家庭节点向网关发起认证 WSS，业务数据库和附件留在该节点。Python、前端、共享契约、ESP32 工程和 .NET 离线解析器可独立复建。
 
 ## 本地启动

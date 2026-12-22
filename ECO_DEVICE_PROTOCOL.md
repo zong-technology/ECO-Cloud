@@ -48,3 +48,8 @@ python -m unittest tests.test_intelligence -v
 ```
 
 模拟器经独立 TCP 连接发送两轮共16个合成 PCM 帧、主动取消、单张320×240 JPEG、心跳和断线重连。检查返回音频序号、实际字节数、图片尺寸和测试模型标记。报告中的音频延时从 stop 到收到首个音频数据包。真实麦克风、真实拍照、真人语音与喇叭出声仍需分别测试。
+
+## ESP8266 只读状态
+新建设备时传 `{"kind":"device","profile":"esp8266","name":"轻量终端"}`。服务端持久化此能力限制，重连或改报固件名都不会授予音视频权限。普通 ESP32 保持原配置。设备通过 WSS 和 Bearer 认证。登录发送 `{"type":"hello","protocol":"1.0","firmware":"eco8266-rc2"}`，等待服务端回传 capabilities 为 telemetry。每 20 秒 ping。收到 `{"type":"command","action":"report_status","id":"…"}` 后，用该 id 作为 request_id 发送 `{"type":"status","request_id":"…","free_heap":24000,"rssi":-50,"uptime":500}`，等 ack。重复请求保留第一次样本。未确认的命令可在有效期内重连取回，过期后需所有者重新发起。没有继电器、GPIO 写入或通用控制命令。
+
+PlatformIO 工程在 firmware/esp8266。交叉编译目标为 esp12e，仅作为兼容性编译环境，实际模组、分区和安全存储待核实。现有 LittleFS 中的 `/identity.json` 需由获授权的设备维护者在本地提供 ssid、wifi、host、port、ntp、token 和 PEM 格式 ca。代码关闭自动格式化并校验证书，缺少配置时保持待机。该文件包含设备凭据，不得放入源码、构建包或普通备份。未对实板刷写，普通 Flash 存储的物理读取风险须在投产前评估。
