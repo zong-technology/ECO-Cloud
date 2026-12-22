@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>ECO Cloud · 新机安装向导</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f9;color:#102638;font:16px/1.6 system-ui,sans-serif}
+main{width:min(1030px,92%);margin:5vh auto 10vh}header,footer,.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{font-weight:750;letter-spacing:.06em}header b{padding:5px 9px;background:#103a47;color:white;border-radius:9px}
+small,footer,p{color:#52677b}small,footer{font-size:14px}h1{font-size:clamp(26px,5vw,40px);margin:40px 0 0;line-height:1.25}h2{font-size:19px;margin:0 0 16px}h3{font-size:16px;margin:20px 0 6px}
+p{margin:8px 0 22px;font-size:15px}article{display:grid;grid-template-columns:1fr 1.24fr;gap:20px}section{padding:clamp(18px,3vw,30px);background:white;border:1px solid #dbe5eb;border-radius:18px;min-width:0}
+label{display:block;font-weight:600;font-size:15px;margin:12px 0 4px}select,input,textarea,button{font:inherit;border-radius:8px;padding:10px;border:1px solid #b8ccd5;background:transparent;color:inherit;width:100%}
+textarea{min-height:162px;background:#102837;color:#aff5e2;font:15px/1.6 monospace;resize:vertical;overflow-wrap:anywhere}
+button{cursor:pointer;background:#006956;color:white;width:auto;padding:9px 17px;border:none;font-weight:600;font-size:14px}button:disabled{opacity:.45;cursor:default}
+pre{font:14px/1.7 monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
+#notice{color:#b33526}#help{background:#edf7f4;color:#18524b;padding:12px 15px;border-radius:10px;margin:18px 0 0}footer{margin-top:18px}
+@media(max-width:760px){article{grid-template-columns:1fr}main{margin-top:24px}h1{margin-top:24px}}
+@media(prefers-color-scheme:dark){body,select,input{background:#0f1d29;color:#ecf2f6}section{background:#172b3a;border-color:#284457}
+small,footer,p{color:#b6c9d7}#notice{color:#ffa699}#help{background:#0d3d3c;color:#beeee2}button{background:#137966}}
+</style>
+<main>
+<header><span><b>E</b>　ECO Cloud　/　RC2</span><small>离线向导　·　不联网，不保存配置</small></header>
+<h1>在新服务器上安装 ECO Cloud</h1>
+<p>将安装器、公钥、发行包、校验单和签名放到同一受保护目录。先核对公钥和安装器指纹，再到目标主机执行命令。此页只生成命令。</p>
+<article><section>
+<h2>01　选择运行环境</h2>
+<label for="mode">部署方式</label>
+<select id="mode">
+<option value="standalone">IP 试用 · SSH 隧道</option>
+<option value="local">域名单机 · 数据保存在服务器</option>
+<option value="remote">域名 + 家庭节点 · 云端应用</option>
+<option value="nas">家庭节点 · 独立 Linux 测试机</option>
+</select>
+<div id="private">
+<label for="ip">服务器 IPv4</label><input id="ip" autocomplete="off" placeholder="例如 192.0.2.10" maxlength="15">
+<label for="ssh">SSH 登录名</label><input id="ssh" autocomplete="off" value="ubuntu" maxlength="32">
+</div>
+<div id="public" hidden>
+<label for="host">云端域名</label><input id="host" placeholder="例如 cloud.example.com" autocomplete="off" maxlength="253">
+<div id="contact"><label for="email">HTTPS 证书联系邮箱</label><input id="email" type="email" placeholder="ops@example.com" autocomplete="off" maxlength="254"></div>
+</div>
+<div id="account"><label for="admin">首个管理员名</label><input id="admin" value="operator" autocomplete="off" maxlength="80"></div>
+<p id="help"></p>
+</section><section>
+<h2>02　核对安装命令</h2>
+<textarea id="command" readonly aria-label="安装命令" spellcheck="false" placeholder="填好左侧参数后，这里会显示安装命令。"></textarea>
+<div class="bar"><small id="notice" role="status"></small><button id="copy" disabled>复制命令</button></div>
+<h3>安装完成后</h3><pre id="access"></pre>
+<p id="next"></p>
+</section></article>
+<footer><span>Ubuntu 24.04 x86_64 · 联网安装依赖</span><span>请勿在此输入密码、API Key 或配对令牌</span></footer>
+</main>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+const value = id => el(id).value.trim();
+const validHost = name => name.length <= 253 && /\.[a-z]{2,63}$/.test(name)
+  && !name.endsWith(".invalid") && name.split(".").every(p => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(p));
+function update(){
+  const mode=value("mode"), priv=mode==="standalone", node=mode==="nas";
+  el("private").hidden=!priv;
+  el("public").hidden=priv;
+  el("account").hidden=el("contact").hidden=node;
+  el("command").value=el("notice").textContent=el("access").textContent=el("next").textContent="";
+  el("copy").disabled=true;
+  el("help").textContent=priv?"服务只绑定服务器回环地址。仅允许可信 SSH 访问，不对公网开放 8780。":
+    node?"仅限独立授权测试机，保留原 NAS。需要 Docker、Compose、Python 及 cryptography。交互输入节点令牌。":
+    "域名需解析到新服务器，向 Caddy 开放 80 和 443。"+(mode==="remote"?"需要另行配对家庭节点。":"数据在本机 SQLite，迁移需先备份。");
+  const host=value("host").toLowerCase(), ip=value("ip"), ssh=value("ssh"), admin=value("admin"), email=value("email");
+  const fail = message => {el("notice").textContent=message};
+  if(priv && (ip.split(".").length!==4 || !ip.split(".").every(s=>/^(0|[1-9]\d?\d?)$/.test(s)&&Number(s)<=255)))
+    return fail("填写完整 IPv4 地址");
+  if(priv && !/^[a-z_][a-z0-9_-]{0,31}$/.test(ssh))return fail("检查 SSH 登录名");
+  if(!priv && !validHost(host))return fail("仅填完整域名，不含协议和路径");
+  if(!node && !priv && (!/^[a-zA-Z0-9_+][a-zA-Z0-9_+.\-]*@[a-zA-Z0-9.-]+$/.test(email)||!validHost(email.split("@")[1].toLowerCase())))
+    return fail("检查证书邮箱");
+  if(!node && !/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,79}$/.test(admin))return fail("管理员名请用字母、数字、点、短横线或下划线，以字母、数字或下划线开头");
+  const args=node?"--mode nas --node-url wss://"+host+"/ws/v1/home-node":
+    "--bootstrap --mode "+(priv?"standalone":"cloud --domain "+host+" --tls-email "+email+(mode==="local"?" --local-data":""))+" --username "+admin;
+  el("command").value="sudo sh install-archive.sh ECO-Cloud-Release-v1.0.0-rc.2.tar.gz candidate-public.pem "+args;
+  const origin=priv?"http://127.0.0.1:18780":"https://"+host;
+  el("access").textContent=node?"sudo /opt/eco-cloud/ecoctl healthcheck":
+    "在服务器私密终端读取初始密码\nsudo cat /opt/eco-cloud/secrets/bootstrap\n\n"+
+    (priv?"在本机另开终端并保持连接\nssh -N -L 18780:127.0.0.1:8780 "+ssh+"@"+ip+"\n\n":"")+
+    ["admin","eco","deskbox"].map(p=>origin+"/"+p).join("\n");
+  el("next").textContent=node?"在云端核对家庭节点已配对且在线。家庭网络无需开放数据库端口。":
+    "进入管理台「模型与用量」添加模型。费用未获批时保留零预算和 local-test。";
+  el("copy").disabled=false;
+}
+document.addEventListener("input",update);
+el("mode").addEventListener("change",update);
+el("copy").onclick=async()=>{
+  const output=el("command");
+  if(!output.value)return;
+  output.focus();output.select();
+  try{await navigator.clipboard.writeText(output.value);el("notice").textContent="已复制"}
+  catch{el("notice").textContent="已选中，请手动复制"}
+};
+update();
+</script>
+</html>
