@@ -28,6 +28,15 @@ function Login({product,onLogin,go,theme,expired}:{product:Product;onLogin:(s:Se
     try{setError('');setBusy(true);const result=await api<Session>('/auth','',{method:'POST',body:JSON.stringify({username:data.get('username'),password:data.get('password')})});onLogin(result);}
     catch(e){setError(explain(e));}finally{setBusy(false);}
   }
+  function changeServer(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();
+    try {
+      const target=new URL(String(new FormData(e.currentTarget).get('origin')));
+      if(target.username||target.password||target.search||target.hash||target.pathname!=='/'||
+        !(target.protocol==='https:'||(target.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(target.hostname))))throw Error();
+      window.location.assign(target.origin+'/'+product);
+    } catch {setError('请填写 HTTPS 服务器地址，只有本机环回可使用 HTTP。');}
+  }
   const desc={eco:'对话、记忆和生活安排',deskbox:'项目、工程资料和离线分析',admin:'运行状态、访问权限和数据恢复'}[product];
   return <div className={'login '+product}>
     <header className="login-head"><Brand product={product}/><ThemeSwitch {...theme}/></header>
@@ -37,6 +46,12 @@ function Login({product,onLogin,go,theme,expired}:{product:Product;onLogin:(s:Se
       <div className="scene-caption"><span className="rule"/><h1>{productTitle[product]}</h1><p>{desc}</p></div>
     </section><section className="signin"><div className="product-tabs" aria-label="选择产品">{(['eco','deskbox','admin'] as Product[]).map(k=><button key={k} onClick={()=>go(k,'home')} aria-pressed={product===k}>{k==='eco'?'ECO':k==='deskbox'?'DeskBox':'Admin'}</button>)}</div>
       <div className="signin-title"><span className="icon-tile"><Fingerprint size={25}/></span><h2>登录工作空间</h2><p>使用此服务的账户进入{productTitle[product]}。</p></div>
+      <details className="server-picker"><summary>连接服务器 · {location.host}</summary>
+        <form className="entry-form" onSubmit={changeServer}>
+          <label>服务器地址<input name="origin" type="url" required defaultValue={location.origin}/></label>
+          <small>仅打开目标服务器。请核对域名和证书后再登录，原凭据不会转发。</small>
+          <button className="quiet">打开服务器</button>
+        </form></details>
       <form onSubmit={submit} className="entry-form"><label htmlFor="username">用户名<input id="username" name="username" autoComplete="username" required maxLength={100}/></label>
       <label htmlFor="password">密码<span className="password"><input id="password" name="password" type={visible?'text':'password'} autoComplete="current-password" required maxLength={512}/><button type="button" className="icon-button" aria-label={visible?'隐藏密码':'显示密码'} onClick={()=>setVisible(!visible)}>{visible?<EyeOff size={18}/>:<Eye size={18}/>}</button></span></label>
       <ErrorLine text={error}/><button className="primary" disabled={busy}>{busy?'登录中':'登录'}<ArrowRight size={18}/></button></form>

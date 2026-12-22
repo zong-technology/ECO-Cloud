@@ -38,6 +38,9 @@ def isolated_server(directory: Path, password: str):
     secret_file = directory / "test-password"
     secret_file.write_text(password)
     secret_file.chmod(0o600)
+    key = directory / "web-key"
+    key.write_bytes(__import__("base64").urlsafe_b64encode(secrets.token_bytes(32)))
+    env.update(ECO_WEB_MODELS=str(directory),ECO_WEB_MODELS_KEY=str(key))
     env.update(ECO_DATA_DIR=str(directory / "data"), ECO_STORAGE_MODE="local", ECO_QUEUE_ENABLED="false",
                ECO_BOOTSTRAP_PASSWORD_FILE=str(secret_file))
     subprocess.run([str(exe), "-m", "backend.cli", "init-admin", "--username", "browser-operator"],
@@ -200,6 +203,20 @@ def browser_tests(address, password, evidence):
             expect(p.locator("main h1")).to_be_visible()
             layout(p)
             passed("Admin 切换、指标页面和桌面布局")
+            nav(p,"模型与用量")
+            p.get_by_role("button",name="添加模型",exact=True).click()
+            p.get_by_label("模型编号",exact=True).fill("lab-ui")
+            p.get_by_label("API Key",exact=True).fill(secrets.token_urlsafe(24))
+            p.locator('input[name="input"]').fill("1")
+            p.locator('input[name="output"]').fill("1")
+            p.get_by_role("button",name="保存服务器配置",exact=True).click()
+            expect(p.get_by_text("lab-ui 已保存，未调用供应商。")).to_be_visible()
+            expect(p.get_by_role("button",name="测试连接",exact=True)).to_be_visible()
+            p.get_by_role("button",name="编辑",exact=True).click()
+            expect(p.get_by_label("API Key",exact=True)).to_have_value("")
+            layout(p)
+            shot("admin-models")
+            passed("管理台新增模型、零预算与密钥不回显")
             nav(p,"服务审计")
             expect(p.get_by_text("device.revoked",exact=False).first).to_be_visible()
             passed("管理员审计显示设备吊销的真实记录")

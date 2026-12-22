@@ -8,7 +8,7 @@ import type { ClientProps } from '../src/main';
 import { dateTime, explain, mutation, useQuery, type List } from '../src/api';
 import { Empty, EntryForm, ErrorLine, Heading, Jump, KeyVal, Modal, Panel, Read } from '../src/ui';
 import Devices from '../src/Devices';
-import Models from '../eco-web/Models';
+import Provider from './Provider';
 import './admin.css';
 
 type Metrics = {
@@ -208,7 +208,7 @@ export default function Admin(props:ClientProps) {
     case 'system':return <Performance {...props} detailed/>;
     case 'users':return <UsersPage {...props}/>;
     case 'nodes':return <NodesPage token={props.token}/>;
-    case 'models':return <><Heading title="模型与用量" icon={CircleDollarSign}/><Models token={props.token} admin/></>;
+    case 'models':return <><Heading title="模型与用量" icon={CircleDollarSign}/><Provider token={props.token}/></>;
     case 'logs':return <LogsPage token={props.token}/>;
     case 'backup':return <BackupsPage token={props.token}/>;
     case 'versions':return <VersionsPage token={props.token}/>;

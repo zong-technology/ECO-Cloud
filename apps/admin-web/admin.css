@@ -12,3 +12,5 @@
 .admin-inline input{width:auto;min-height:0}
 @media(max-width:1050px){.admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:540px){.admin-stat{padding:14px 12px}.admin-stats{gap:8px}}
+.provider-form{margin:20px 0}.provider-form fieldset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;min-width:0;border:1px solid var(--line);border-radius:12px;padding:18px}.provider-form legend{padding:0 8px;font-weight:650}.provider-form label:not(.admin-inline){display:grid;gap:6px;min-width:0}.provider-form select{width:100%}.provider-row,.provider-checks{display:flex;align-items:center;gap:14px;flex-wrap:wrap;grid-column:1/-1;padding-block:10px}.provider-row span{margin-right:auto;overflow-wrap:anywhere}.provider-row strong{overflow-wrap:anywhere}.provider-form .admin-inline input{width:17px}
+@media(max-width:700px){.provider-form fieldset{grid-template-columns:minmax(0,1fr);padding:12px}}

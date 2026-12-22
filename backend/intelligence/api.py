@@ -13,10 +13,12 @@ from backend.common import ApiError, audit, control
 from .contracts import Chat, ChatResult, ModelChoice, ModelList, Options, Vision, VisionResult
 from .gateway import FRAME_BYTES, MAX_FRAMES, MAX_IMAGE, activity, chat, prepare_image, vision
 from .registry import registry
+from .management import router as management
 from backend.storage import dispatch
 from .sockets import accept_session
 
 router = APIRouter(tags=["AI、语音与视觉"])
+router.include_router(management)
 
 
 async def ignore_delta(_):

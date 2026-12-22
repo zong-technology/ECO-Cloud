@@ -69,9 +69,15 @@ async def context(conn, owner, body, history, budget):
     return messages, memory_status
 
 
-def transport(conn):
+def transport(conn, profile):
     # Tests may inject a restricted upstream within their own app instance.
-    return getattr(conn.app.state, "ai_transport", None)
+    injected = getattr(conn.app.state, "ai_transport", None)
+    if injected is not None:
+        return injected
+    if profile._secret is not None:
+        from .outbound import ProviderTransport
+        return ProviderTransport(retries=1, trust_env=False)
+    return httpx.AsyncHTTPTransport(retries=1, trust_env=False)
 
 
 async def generate(conn, owner, profile, messages, *, capability="text", probe=False):
@@ -100,7 +106,7 @@ async def generate(conn, owner, profile, messages, *, capability="text", probe=F
                 yield part
         else:
             length = 0
-            async for event in OpenAICompatible().generate(config,key,messages,transport=transport(conn),probe=probe):
+            async for event in OpenAICompatible().generate(config,key,messages,transport=transport(conn, profile),probe=probe):
                 if event.usage:
                     usage = event.usage
                 if event.text:
@@ -224,7 +230,7 @@ async def media_request(conn, owner, profile, capability):
     status = "interrupted"
     try:
         async with asyncio.timeout(profile.timeout):
-            async with httpx.AsyncClient(transport=transport(conn),timeout=profile.timeout,trust_env=False,
+            async with httpx.AsyncClient(transport=transport(conn, profile),timeout=profile.timeout,trust_env=False,
                        headers={"Authorization":f"Bearer {token}"} if token else {}) as client:
                 yield client
                 status = "succeeded"

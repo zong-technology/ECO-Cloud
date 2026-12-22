@@ -13,7 +13,7 @@ from typing import Literal
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import PrivateAttr, SecretStr, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from backend.common import ApiError
 
@@ -25,6 +25,7 @@ TEST_ID = "local-test"
 
 class Profile(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
+    _secret: SecretStr | None = PrivateAttr(default=None)
     id: str = Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$")
     provider: str = Field(min_length=1, max_length=80)
     adapter: Literal["deepseek", "openai", "test"]
@@ -71,6 +72,8 @@ class Profile(BaseModel):
         return "test" if self.adapter == "test" else "external"
 
     def key(self):
+        if self._secret is not None:
+            return self._secret.get_secret_value()
         value = os.getenv(self.key_env, "") if self.key_env else ""
         if self.key_env and not value:
             raise ApiError(503, "MODEL_KEY_MISSING", "服务端未配置此模型凭据")
@@ -201,6 +204,8 @@ class Registry:
 
 def registry(connection):
     state = connection.app.state
-    if not hasattr(state,"ai_registry"):
-        state.ai_registry = Registry(state.config.data_dir)
+    from .management import guard, load_registry
+    with guard:
+        if not hasattr(state,"ai_registry"):
+            state.ai_registry = load_registry(state.config.data_dir)
     return state.ai_registry
