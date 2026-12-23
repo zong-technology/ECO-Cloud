@@ -28,7 +28,8 @@ partial class VaultProbe
                 Check(b.Direct && b.State=="complete" && b.Transferred==0 && b.Skipped==2,"NAS direct HTTPS two unchanged files transfer zero");
             }
             else if(action=="crash" || action=="restart")await Restart(client,dir,action=="crash");
-            else throw new InvalidOperationException();
+            else if(action=="damage")await Damage(client,roots,dir);
+            else await Restore(client,roots,dir);
         }finally{await client.Logout();}
     }
     static async Task Restart(CloudClient api,string dir,bool crash)

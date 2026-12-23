@@ -87,7 +87,7 @@ namespace DeskBox.CloudV1
             }};
             SetupRestore();
             FormClosing+=delegate(object sender,FormClosingEventArgs e){
-                if(active!=null && e.CloseReason==CloseReason.UserClosing){
+                if((active!=null || comparing) && e.CloseReason==CloseReason.UserClosing){
                     e.Cancel=true;MessageBox.Show(this,"任务运行中，请先停止任务或最小化窗口。");}
                 else if(active!=null)active.SuspendForExit();
             };
@@ -141,6 +141,7 @@ namespace DeskBox.CloudV1
         void Tick(){
             pause.Enabled=active!=null&&!active.Paused;resume.Enabled=active!=null&&active.Paused;stop.Enabled=active!=null;
             if(active==null){
+                if(comparing)return;
                 if(plan.Pending!=""){
                     if(recoveryChecked)return;
                     recoveryChecked=true;

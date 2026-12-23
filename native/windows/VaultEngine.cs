@@ -113,6 +113,7 @@ namespace DeskBox.CloudV1
         string reported="";
         volatile bool paused;
         volatile bool exiting;
+        bool publishing;
         public void SuspendForExit(){exiting=true;cancel.Cancel();}
         public long Transferred,Total,Processed;
         public int Files,Failures,Skipped;
@@ -130,6 +131,7 @@ namespace DeskBox.CloudV1
         async Task Report(string state)
         {
             State=state;
+            if(!publishing)return;
             if(state==reported && DateTime.UtcNow<nextReport)return;
             reported=state;
             nextReport=DateTime.UtcNow.AddSeconds(5);
@@ -203,6 +205,7 @@ namespace DeskBox.CloudV1
         }
         public async Task Run(Func<Task> work)
         {
+            publishing=true;
             string end="failed";
             try{
                 await Gate();await work();cancel.Token.ThrowIfCancellationRequested();

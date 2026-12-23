@@ -3,6 +3,7 @@ import asyncio
 import os
 from pathlib import Path
 import socket
+import sqlite3
 import subprocess
 from unittest.mock import patch
 
@@ -52,6 +53,13 @@ async def test(actions):
             try:
                 await asyncio.wait_for(node.ready.wait(),10)
                 for action in actions:
+                    if action=="damage":
+                        # Simulate independent NAS loss only inside this disposable fixture.
+                        with sqlite3.connect(next((directory/"deskbox-vault").glob("*.sqlite3"))) as db:
+                            db.execute("DELETE FROM versions WHERE label='beta'")
+                            db.execute("UPDATE blocks SET content=zeroblob(length(content)) WHERE offset=0")
+                            db.execute("UPDATE blocks SET content=? WHERE offset=0 AND upload IN (SELECT upload FROM versions)",
+                                       (b"!"*262144,))
                     with patch.dict(os.environ,ECO_VAULT_DIRECT_URL="" if action=="backup" else address):
                         proc=await asyncio.create_subprocess_exec("mono",str(lab/"VaultProbe.exe"),url,str(tmp),action,
                             env=env,stdin=asyncio.subprocess.PIPE)
@@ -59,7 +67,7 @@ async def test(actions):
                         assert proc.returncode==(73 if action=="crash" else 0)
                 assert node.dropped and not requests
                 states=(await cloud.get("/api/v1/deskbox/vault/jobs")).json()["items"]
-                assert states and states[0]["state"]=="complete"
+                assert states and states[0]["state"]==("failed" if actions[-1]=="damage" else "complete")
                 if "backup" in actions:
                     assert any(i["state"]=="stopped" for i in states)
                     print("PASS lost ACK after durable chunk, outbound WSS reconnect, Cloud task state")
@@ -72,4 +80,6 @@ async def test(actions):
 
 if __name__=="__main__":
     import sys
-    asyncio.run(test(sys.argv[1:] or ["backup","direct","crash","restart"]))
+    cases = [sys.argv[1:]] if sys.argv[1:] else [["backup","direct"], ["crash","restart"], ["restore","damage"]]
+    for actions in cases:
+        asyncio.run(test(actions))
