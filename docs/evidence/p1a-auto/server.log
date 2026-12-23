@@ -1,0 +1,9 @@
+verified base config and layers 1 runtime paths 9473
+fresh Git app files 82 trial.py sha256:d81757669099f03b624b16b94be9bcb284c111d1ecd7911de0e100704125ab39
+PASS OCI app content matches git 82 files
+16cfe292859d664bcb58b5c2f49b057ec49bd42d5790661d03cd2b5086f11220  ECO-Cloud-Release-v1.0.0-rc.2.tar.gz
+{"commit": "c2407ab8b32218e696d890436b6ab8c8d77a226a", "channel": "candidate", "signature_checked": true}
+Signature Verified Successfully
+签名与压缩包校验通过。正式执行时将在临时目录解包并部署。
+PASS OCI manifest, config, layer, revision, linux/amd64 eco-cloud:1.0.0-rc.2-c2407ab8b322 {'config': 'sha256:0b8d086860a122c9b79a0198c2d824838362ea4452296c8e66f45e47cb096d02', 'manifest': 'sha256:f56aaa36f22a07f9ba497bb77f29298ce3df13eec936ec9e67adfca6b5be6de1'}
+PASS release c2407ab8b32218e696d890436b6ab8c8d77a226a 1460 files
