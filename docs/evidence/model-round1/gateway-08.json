@@ -1,0 +1,98 @@
+{
+  "gateway": "ECO Cloud RC2-native.1",
+  "source": "8634ded44e111be9c8368aa83df858295775bca8",
+  "isolated_scope": "token-only one-time continuation, fixed HTTPS provider via environment proxy, carried directory, only two pending GLM cases, strict match with final usage",
+  "isolated_trial_sha256": "21048aa32fa3c6e4fac608824046811c125a4b4350ad6dd7e7c629d373b27346",
+  "origin": "https://api.ccmax.lol/v1",
+  "began": "2026-12-23T08:14:59.454+00:00",
+  "prior": {
+    "source": "gateway-06.json",
+    "sha256": "b2a21e394129de5896ac9f3820e3c3c7e483aeabb310f6c50482fae3ee7fafa4",
+    "requests": 6,
+    "total_tokens": 198,
+    "input_hold": 4180,
+    "output_hold": 596
+  },
+  "prior_fees": null,
+  "prior_token_breakdown": null,
+  "attempts": [
+    {
+      "at": "2026-12-23T08:15:00.701+00:00",
+      "model": "glm-5.3-flash",
+      "kind": "ordinary",
+      "status": "ok",
+      "reserved_micro_cny": null,
+      "fee_usd": null,
+      "fee_cny": null,
+      "diagnostic": "",
+      "input_bound": 2048,
+      "output_bound": 256,
+      "input_tokens": 22,
+      "output_tokens": 3,
+      "http_status": 200,
+      "first_ms": 7963,
+      "elapsed_ms": 7965
+    },
+    {
+      "at": "2026-12-23T08:15:08.842+00:00",
+      "model": "glm-5.3-flash",
+      "kind": "stream",
+      "status": "TRIAL_INVALID",
+      "reserved_micro_cny": null,
+      "fee_usd": null,
+      "fee_cny": null,
+      "diagnostic": "ValueError@537",
+      "input_bound": 2048,
+      "output_bound": 256,
+      "input_tokens": 22,
+      "output_tokens": 3,
+      "http_status": 200,
+      "first_ms": 2335,
+      "elapsed_ms": 2736
+    }
+  ],
+  "client_checks": [
+    {
+      "kind": "ordinary",
+      "model": "glm-5.3-flash",
+      "http": 200,
+      "ok": true
+    },
+    {
+      "kind": "stream",
+      "model": "glm-5.3-flash",
+      "deltas": 1,
+      "ok": false,
+      "terminal": "error"
+    }
+  ],
+  "limits": {
+    "total_requests": 10,
+    "remaining_start": 4,
+    "input": 10000,
+    "output": 3000,
+    "max_tokens": 256,
+    "input_reservation_per_chat": 2048
+  },
+  "models": [
+    "deepseek-v4.1-flash",
+    "glm-5.3-flash"
+  ],
+  "prompt": "Reply OK.",
+  "transport": "localhost Uvicorn HTTPS and WSS / provider HTTPS with certificate checks",
+  "retries": 0,
+  "redirects": false,
+  "login_http": 200,
+  "config_readback": true,
+  "ledger_status": "halted",
+  "provider_attempts": 2,
+  "total_requests": 8,
+  "remaining_requests": 2,
+  "listed": [
+    "deepseek-v4.1-flash",
+    "glm-5.3-flash"
+  ],
+  "gateway_key_cleared": true,
+  "ended": "2026-12-23T08:15:11.888+00:00",
+  "injection_closed": true
+}
