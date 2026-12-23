@@ -20,9 +20,9 @@ pre{font:14px/1.7 monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin:6
 small,footer,p{color:#b6c9d7}#notice{color:#ffa699}#help{background:#0d3d3c;color:#beeee2}button{background:#137966}}
 </style>
 <main>
-<header><span><b>E</b>　ECO Cloud　/　RC2</span><small>离线向导　·　不联网，不保存配置</small></header>
+<header><span><b>E</b>　ECO Cloud　/　RC2 · native.1</span><small>离线向导　·　不联网，不保存配置</small></header>
 <h1>在新服务器上安装 ECO Cloud</h1>
-<p>将安装器、公钥、发行包、校验单和签名放到同一受保护目录。先核对公钥和安装器指纹，再到目标主机执行命令。此页只生成命令。</p>
+<p>将安装 ZIP 完整解压到发行包所在的受保护目录。命令会检查磁盘与 inode。先核对公钥和安装器指纹，再到目标主机执行命令。此页只生成命令。</p>
 <article><section>
 <h2>01　选择运行环境</h2>
 <label for="mode">部署方式</label>
@@ -76,9 +76,9 @@ function update(){
   if(!node && !priv && (!/^[a-zA-Z0-9_+][a-zA-Z0-9_+.\-]*@[a-zA-Z0-9.-]+$/.test(email)||!validHost(email.split("@")[1].toLowerCase())))
     return fail("检查证书邮箱");
   if(!node && !/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,79}$/.test(admin))return fail("管理员名请用字母、数字、点、短横线或下划线，以字母、数字或下划线开头");
-  const args=node?"--mode nas --node-url wss://"+host+"/ws/v1/home-node":
-    "--bootstrap --mode "+(priv?"standalone":"cloud --domain "+host+" --tls-email "+email+(mode==="local"?" --local-data":""))+" --username "+admin;
-  el("command").value="sudo sh install-archive.sh ECO-Cloud-Release-v1.0.0-rc.2.tar.gz candidate-public.pem "+args;
+  const args=node?"nas --node-url wss://"+host+"/ws/v1/home-node":
+    (priv?"standalone":"cloud --domain "+host+" --tls-email "+email+(mode==="local"?" --local-data":""))+" --bootstrap --username "+admin;
+  el("command").value="sudo sh preflight-install.sh ECO-Cloud-Release-v1.0.0-rc.2.tar.gz candidate-public.pem "+args;
   const origin=priv?"http://127.0.0.1:18780":"https://"+host;
   el("access").textContent=node?"sudo /opt/eco-cloud/ecoctl healthcheck":
     "在服务器私密终端读取初始密码\nsudo cat /opt/eco-cloud/secrets/bootstrap\n\n"+

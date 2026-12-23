@@ -1,0 +1,5 @@
+PASS wizard standalone
+PASS wizard local
+PASS wizard remote
+PASS wizard nas
+PASS invalid domain rejected
