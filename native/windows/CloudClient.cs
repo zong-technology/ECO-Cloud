@@ -18,6 +18,10 @@ namespace DeskBox.CloudV1
         public string Account {get; private set;}
         public string Origin {get {return origin.AbsoluteUri;}}
         string token;
+        internal static CloudClient ForBackup(string address,string user,string credential){
+            if(!credential.StartsWith("vb.",StringComparison.Ordinal))throw new InvalidDataException();
+            return new CloudClient(address){Account=user,token=credential};
+        }
         public CloudClient(string address)
         {
             if (!Uri.TryCreate(address, UriKind.Absolute, out origin) || origin.Scheme != "https" ||

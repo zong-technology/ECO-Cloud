@@ -60,6 +60,21 @@ Section "Uninstall"
   SetRegView 64
   StrCmp $INSTDIR "$LOCALAPPDATA\Programs\${PRODUCT}-P1A" +2
   Abort
+!ifdef DESK
+  ; Avoid orphaning a credential or silently re-enabling an old schedule on reinstall.
+  FindFirst $0 $1 "$LOCALAPPDATA\DeskBox-P1A\Vault\*"
+  scan:
+    StrCmp $1 "" scanned
+    IfFileExists "$LOCALAPPDATA\DeskBox-P1A\Vault\$1\worker.dpapi" armed 0
+    FindNext $0 $1
+    Goto scan
+  armed:
+    FindClose $0
+    MessageBox MB_ICONSTOP "此账户仍有后台授权。请先在资料备份与恢复中心停止任务并停用撤权。离线移除方法见无人值守指南。"
+    Abort
+  scanned:
+    FindClose $0
+!endif
   !include "${REMOVE}"
 !ifdef DESK
   Delete "$SMPROGRAMS\DeskBox P1-A\DeskBox 工程工作台.lnk"

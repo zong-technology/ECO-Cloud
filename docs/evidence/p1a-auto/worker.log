@@ -1,0 +1,9 @@
+PASS calendar overnight, resume, latest missed only, 24h expiry, 60m cap, no duplicate; task XML structure
+PASS restricted grant denies restore, jobs read, re-grant, wrong root, list/read and revoked token
+Gtk not found (missing LD_LIBRARY_PATH to libgtk-x11-2.0.so.0?), using built-in colorscheme
+PASS WinForms closed and cloud user logged out, independent scheduled worker advances, concurrent worker denied
+PASS durable pause, resume, kill/relaunch, offset 1835008 sent 1310757 size 3145765 SHA256 match
+PASS HTTPS endpoint down, failure alert, durable retry suppression, simulated backoff expiry and recovery
+PASS outbound node offline, manual continue after WSS reconnect; three immutable versions
+PASS concurrent NAS commit, background conflict blocks retry, both sides preserved
+PASS stop survives restart, log redaction, encrypted grant removed and revoked, no provider calls

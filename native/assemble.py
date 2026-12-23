@@ -63,6 +63,13 @@ Name: "{autoprograms}\\ECO Cloud"; Filename: "{app}\\ECO.exe"; Parameters: "--cl
             "var dataDir = DeskBox.Core.DataPaths.ResolveCandidate();")
     replace(desk/"src/Program.cs", "DeskBox.Core.DataPaths.MigrateIfNeeded();",
             "// P1-A keeps existing installations isolated.")
+    anchor="            if (args.Length != 0 && args[0] == DesktopIconTakeover.GuardArgument)"
+    replace(desk/"src/Program.cs",anchor,"""            if (args.Length == 2 && args[0] == "--vault-worker")
+            {
+                Environment.ExitCode = CloudV1.VaultWorker.Run(args[1]);
+                return;
+            }
+""" + anchor)
     settings = desk/"src/UI/Views/SettingsCenterView.cs"
     replace(settings,'new NavItem { Key = "voice",','new NavItem { Key = "eco-v1", Icon = "☁", Title = "工程云端" },\n                new NavItem { Key = "voice",')
     replace(settings,'case "voice": return PageVoice();','case "eco-v1": return new global::DeskBox.CloudV1.CloudPage();\n                case "voice": return PageVoice();')

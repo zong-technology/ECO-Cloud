@@ -1,5 +1,7 @@
 # 版本与验收证据
 
+[A5 无人值守备份](P1A.md) · [隔离日志](evidence/p1a-auto/worker.log) · [实机门槛](UNATTENDED.md)
+
 [P1-A 新增验收矩阵](P1A.md)
 
 **当前为候选，未获生产放行。**

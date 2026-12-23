@@ -17,7 +17,7 @@ namespace DeskBox.CloudV1
         readonly BackupPlan plan;
         readonly ListBox folders=new ListBox{Dock=DockStyle.Fill,HorizontalScrollbar=true};
         readonly TextBox history=new TextBox{Dock=DockStyle.Bottom,Height=110,ReadOnly=true,Multiline=true,ScrollBars=ScrollBars.Both};
-        readonly Label status=new Label{Dock=DockStyle.Bottom,Height=34,Text="登录后保持本窗口运行，可最小化。退出后计划暂停。"};
+        readonly Label status=new Label{Dock=DockStyle.Bottom,Height=34,Text="普通计划依赖当前窗口。启用后台后可以退出桌面。"};
         readonly ProgressBar bar=new ProgressBar{Dock=DockStyle.Bottom,Height=14};
         readonly DateTimePicker first=new DateTimePicker{Format=DateTimePickerFormat.Short,Width=132};
         readonly DateTimePicker start=Clock(),end=Clock();
@@ -76,10 +76,11 @@ namespace DeskBox.CloudV1
             var actions=Row();
             actions.Controls.AddRange(new Control[]{B("添加文件夹…",Add),B("移出计划",Remove),B("立即开始备份",()=>BeginBackup(false)),L("仅备份已选目录。移出计划不会删除文件。")});
             backup.Controls.Add(folders);backup.Controls.Add(config);backup.Controls.Add(actions);
+            SetupWorker(config,actions);
             RefreshRoots();
             pause.Click+=delegate{SetPaused(true);};
             resume.Click+=delegate{SetPaused(false);};
-            stop.Click+=delegate{if(active!=null){
+            stop.Click+=delegate{if(active==null && worker.Enabled){ControlWorker("stop");return;}if(active!=null){
                 if(plan.Pending!=""){
                     try{plan.FinishPlan(settings);}catch(Exception){Log("停止标记未落盘，请重新打开时放弃续跑");}
                 }
@@ -87,7 +88,7 @@ namespace DeskBox.CloudV1
             }};
             SetupRestore();
             FormClosing+=delegate(object sender,FormClosingEventArgs e){
-                if((active!=null || comparing) && e.CloseReason==CloseReason.UserClosing){
+                if((active!=null || comparing || changing) && e.CloseReason==CloseReason.UserClosing){
                     e.Cancel=true;MessageBox.Show(this,"任务运行中，请先停止任务或最小化窗口。");}
                 else if(active!=null)active.SuspendForExit();
             };
@@ -99,6 +100,7 @@ namespace DeskBox.CloudV1
         }
         partial void SetupRestore();
         void SetPaused(bool value){
+            if(active==null && worker.Enabled){ControlWorker(value?"pause":"resume");return;}
             if(active==null)return;
             if(plan.Pending!=""){
                 plan.Paused=value;
@@ -134,11 +136,16 @@ namespace DeskBox.CloudV1
         void SavePlan(){
             if(enabled.Checked && plan.Roots.Count==0){MessageBox.Show("请添加资料目录");return;}
             if(enabled.Checked && MessageBox.Show(this,"自动上传列表中的目录到当前账户的 NAS？同一时刻起止表示全天。","确认备份范围",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
-            plan.First=first.Value.Date;plan.Interval=(int)interval.Value;plan.Enabled=enabled.Checked;
-            plan.Start=start.Value.Hour*60+start.Value.Minute;plan.End=end.Value.Hour*60+end.Value.Minute;
+            ApplySchedule();
             plan.Save(settings);Log("计划已保存 · 本机时间 · 窗口外暂停，下一有效窗口继续");
         }
+        void ApplySchedule(){
+            plan.First=first.Value.Date;plan.Interval=(int)interval.Value;plan.Enabled=enabled.Checked;
+            plan.Start=start.Value.Hour*60+start.Value.Minute;plan.End=end.Value.Hour*60+end.Value.Minute;
+        }
         void Tick(){
+            if(changing)return;
+            if(active==null && worker.Enabled){if(!comparing && tabs.SelectedTab==backup)RefreshWorker();else pause.Enabled=resume.Enabled=stop.Enabled=false;return;}
             pause.Enabled=active!=null&&!active.Paused;resume.Enabled=active!=null&&active.Paused;stop.Enabled=active!=null;
             if(active==null){
                 if(comparing)return;
@@ -164,6 +171,7 @@ namespace DeskBox.CloudV1
         void BeginBackup(bool scheduled){
             if(plan.Roots.Count==0){status.Text="请先添加文件夹";return;}
             if(!scheduled && MessageBox.Show(this,"立即备份列表中的 "+plan.Roots.Count+" 个目录？","备份至当前账户",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
+            if(worker.Enabled){ControlWorker("start");return;}
             if(plan.Pending!=""){plan.FinishPlan(settings);}
             plan.Begin(settings,scheduled,DateTime.Now);
             Launch("backup",null,plan.Scheduled);

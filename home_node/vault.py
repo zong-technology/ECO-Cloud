@@ -63,7 +63,12 @@ class Vault:
         self.lock = threading.Lock()
         self.sessions = {}
 
-    def issue(self, owner, scope):
+    def issue(self, owner, scope, roots=None):
+        if scope == "backup_roots":
+            require(isinstance(roots,list) and 0<len(roots)<=128,"VAULT_SCOPE",403)
+            scope = "backup"
+        else:
+            roots = None
         require(scope in ("backup","restore"))
         url = os.getenv("ECO_VAULT_DIRECT_URL","")
         if url:
@@ -75,20 +80,20 @@ class Vault:
         with self.lock:
             self.sessions = {k:v for k,v in self.sessions.items() if v[2] > now}
             require(len(self.sessions)<256,"VAULT_BUSY",429)
-            self.sessions[digest(ticket.encode())] = (owner,scope,now+300)
+            self.sessions[digest(ticket.encode())] = (owner,scope,now+300,roots)
         return dict(ticket=ticket, url=url, expires_in=300, block=BLOCK)
 
     def dispatch(self, owner, op, obj):
         require(isinstance(obj,dict))
         if op=="issue":
             require(owner is not None, "VAULT_SCOPE",403)
-            return self.issue(owner,obj.get("scope"))
+            return self.issue(owner,obj.get("scope"),obj.get("roots"))
         require(op=="transfer")
         ticket = text(obj,"ticket")
         with self.lock:
             entry = self.sessions.get(digest(ticket.encode()))
         require(entry and entry[2]>time.monotonic() and owner in (None,entry[0]),"VAULT_SESSION",401)
-        owner, scope, _ = entry
+        owner, scope, _, roots = entry
         action = text(obj,"action")
         require(action in (READ if scope=="restore" else WRITE),"VAULT_SCOPE",403)
         self.path.mkdir(exist_ok=True,parents=True,mode=0o700)
@@ -100,6 +105,14 @@ class Vault:
                 with db:
                     if action in WRITE:
                         db.execute("BEGIN IMMEDIATE")
+                    if roots is not None:
+                        if action=="begin":
+                            require(obj.get("root") in roots,"VAULT_SCOPE",403)
+                        else:
+                            upload=text(obj,"upload",64)
+                            row=db.execute("""SELECT root FROM drafts WHERE upload=?
+                                UNION ALL SELECT root FROM versions WHERE upload=?""",(upload,upload)).fetchone()
+                            require(row and row[0] in roots,"VAULT_SCOPE",403)
                     return self.apply(db,action,obj)
         except (sqlite3.Error,OSError):
             raise StorageFault(503,"VAULT_STORAGE","资料库存储暂不可用") from None

@@ -158,9 +158,12 @@ namespace DeskBox.CloudV1
             await Run(()=>Backup(new Dictionary<string,string>(plan.Roots)));
             if(!exiting && plan.Pending!="")plan.FinishPlan(file);
         }
+        public Action<VaultJob> Checkpoint {get;set;}
+        public bool Permanent {get;private set;}
         public async Task Gate()
         {
             cancel.Token.ThrowIfCancellationRequested();
+            if(Checkpoint!=null){Checkpoint(this);cancel.Token.ThrowIfCancellationRequested();}
             while(paused || (inWindow!=null && !inWindow())){
                 await Report("paused");
                 await Task.Delay(250,cancel.Token);
@@ -206,7 +209,11 @@ namespace DeskBox.CloudV1
             if(net!=null && net.Response!=null){
                 using(var res=(HttpWebResponse)net.Response)cause=res.StatusCode==HttpStatusCode.Conflict?"版本冲突":"HTTP "+(int)res.StatusCode;
             }
-            notice("失败 · "+Path.GetFileName(path)+" · "+cause);
+            if(Checkpoint!=null){
+                Permanent=Permanent || cause=="版本冲突" || cause=="HTTP 401" || cause=="HTTP 403" ||
+                    cause=="HTTP 422" || e is InvalidDataException;
+                notice("失败 · "+cause);
+            }else notice("失败 · "+Path.GetFileName(path)+" · "+cause);
         }
         public async Task Run(Func<Task> work)
         {
@@ -236,7 +243,7 @@ namespace DeskBox.CloudV1
                         foreach(var entry in Directory.EnumerateFileSystemEntries(dir)){
                             await Gate();
                             var attr=File.GetAttributes(entry);
-                            if((attr&FileAttributes.ReparsePoint)!=0){Failures++;notice("已拒绝链接 · "+Path.GetFileName(entry));continue;}
+                            if((attr&FileAttributes.ReparsePoint)!=0){Failures++;notice(Checkpoint!=null?"已拒绝链接":"已拒绝链接 · "+Path.GetFileName(entry));continue;}
                             if((attr&FileAttributes.Directory)!=0)dirs.Push(entry);
                             else {
                                 Total+=new FileInfo(entry).Length;
@@ -249,7 +256,7 @@ namespace DeskBox.CloudV1
             foreach(var item in batch){
                 await Gate();
                 try{await Upload(item.Item1,item.Item2,item.Item3);Files++;}
-                catch(Exception e){Failure(item.Item3,e);}
+                catch(Exception e){Failure(item.Item3,e);if(Checkpoint!=null && (Permanent || e is WebException))break;}
             }
         }
         async Task Upload(string root,string folder,string path)

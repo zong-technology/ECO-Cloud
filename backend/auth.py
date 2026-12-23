@@ -294,6 +294,7 @@ def change_user(
         ).rowcount:
             raise ApiError(404, "USER_MISSING", "未找到用户")
         if not data.enabled:
+            db.execute("DELETE FROM backup_workers WHERE owner=?", (uid,))
             db.execute(
                 "DELETE FROM tokens WHERE user_id=? OR device_id IN (SELECT id FROM devices WHERE owner_id=?)",
                 (uid, uid),
