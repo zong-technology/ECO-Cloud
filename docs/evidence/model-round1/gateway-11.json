@@ -1,0 +1,242 @@
+{
+  "gateway": "ECO Cloud RC2-native.1",
+  "source": "e8e815e2bf30d4dda34c1c4b9635a5eb82997a6a",
+  "isolated_scope": "token-only one-time continuation, fixed HTTPS provider via environment proxy, carried directory, GLM streaming only after fresh injection, unchanged e8e815e response parser, redacted passive observer",
+  "isolated_trial_sha256": "b1e807f69cc08cd88f3eb998a23c3a18bf08adb09b5f75e72fbc68a3f155cf29",
+  "observer_sha256": "d82c3b7bd10c33b80597e86777ae28ec47f7120c30e9e20767997030f26cde6f",
+  "origin": "https://api.ccmax.lol/v1",
+  "began": "2026-12-23T13:16:38.115+00:00",
+  "prior": {
+    "source": "gateway-10.json",
+    "sha256": "34cd1e05c1ef51cc00402911c2aa165ca435fdb0948bbf04e70f97a76df23b00",
+    "requests": 10,
+    "known_tokens": 290,
+    "missing_usage": [
+      10
+    ],
+    "input_hold": 9300,
+    "output_hold": 1364
+  },
+  "prior_fees": null,
+  "prior_token_breakdown": null,
+  "attempts": [
+    {
+      "at": "2026-12-23T13:16:39.272+00:00",
+      "model": "glm-5.3-flash",
+      "kind": "stream",
+      "status": "ok",
+      "reserved_micro_cny": null,
+      "fee_usd": null,
+      "fee_cny": null,
+      "diagnostic": "",
+      "input_bound": 512,
+      "output_bound": 128,
+      "input_tokens": 22,
+      "output_tokens": 3,
+      "http_status": 200,
+      "first_ms": 1419,
+      "elapsed_ms": 1501
+    }
+  ],
+  "client_checks": [
+    {
+      "kind": "stream",
+      "model": "glm-5.3-flash",
+      "deltas": 1,
+      "ok": true,
+      "terminal": "done"
+    }
+  ],
+  "limits": {
+    "total_requests": 11,
+    "remaining_start": 1,
+    "input": 10000,
+    "output": 3000,
+    "max_tokens": 128,
+    "input_reservation_per_chat": 512
+  },
+  "models": [
+    "deepseek-v4.1-flash",
+    "glm-5.3-flash"
+  ],
+  "prompt": "Reply OK.",
+  "transport": "localhost Uvicorn HTTPS and WSS / provider HTTPS with certificate checks",
+  "retries": 0,
+  "redirects": false,
+  "login_http": 200,
+  "config_readback": true,
+  "ledger_status": "complete",
+  "provider_attempts": 1,
+  "total_requests": 11,
+  "remaining_requests": 0,
+  "frame_evidence": [
+    {
+      "no": 11,
+      "model": "glm-5.3-flash",
+      "stream": true,
+      "max_tokens": 128,
+      "frames": [
+        {
+          "sequence": 1,
+          "event": "data",
+          "types": {
+            "choices": [
+              {
+                "delta": {
+                  "content": "string"
+                },
+                "finish_reason": "null",
+                "index": "integer"
+              }
+            ],
+            "created": "integer",
+            "id": "string",
+            "model": "string",
+            "object": "string"
+          },
+          "model_match": true,
+          "choices_count": 1,
+          "finish": "null",
+          "content_chars": 2,
+          "cumulative_check": "exact_OK"
+        },
+        {
+          "sequence": 2,
+          "event": "data",
+          "types": {
+            "choices": [
+              {
+                "delta": {
+                  "function_call": "null",
+                  "role": "string"
+                },
+                "finish_reason": "null",
+                "index": "integer",
+                "logprobs": "null"
+              }
+            ],
+            "created": "integer",
+            "id": "string",
+            "model": "string",
+            "object": "string",
+            "usage": "null"
+          },
+          "model_match": true,
+          "choices_count": 1,
+          "finish": "null"
+        },
+        {
+          "sequence": 3,
+          "event": "data",
+          "types": {
+            "choices": [
+              {
+                "delta": {
+                  "content": "string",
+                  "role": "string"
+                },
+                "finish_reason": "null",
+                "index": "integer",
+                "logprobs": "null"
+              }
+            ],
+            "created": "integer",
+            "id": "string",
+            "model": "string",
+            "object": "string"
+          },
+          "model_match": true,
+          "choices_count": 1,
+          "finish": "null",
+          "content_chars": 0,
+          "cumulative_check": "exact_OK"
+        },
+        {
+          "sequence": 4,
+          "event": "data",
+          "types": {
+            "choices": [
+              {
+                "delta": {},
+                "finish_reason": "string",
+                "index": "integer"
+              }
+            ],
+            "created": "integer",
+            "id": "string",
+            "model": "string",
+            "object": "string"
+          },
+          "model_match": true,
+          "choices_count": 1,
+          "finish": "stop"
+        },
+        {
+          "sequence": 5,
+          "event": "data",
+          "types": {
+            "choices": [
+              {
+                "delta": {},
+                "finish_reason": "null",
+                "index": "integer"
+              }
+            ],
+            "created": "integer",
+            "id": "string",
+            "model": "string",
+            "object": "string",
+            "usage": {
+              "cached_tokens": "integer",
+              "completion_tokens": "integer",
+              "completion_tokens_details": {
+                "accepted_prediction_tokens": "integer",
+                "audio_tokens": "integer",
+                "cached_tokens": "integer",
+                "reasoning_tokens": "integer",
+                "rejected_prediction_tokens": "integer"
+              },
+              "prompt_cache_hit_tokens": "integer",
+              "prompt_cache_miss_tokens": "integer",
+              "prompt_tokens": "integer",
+              "prompt_tokens_details": {
+                "accepted_prediction_tokens": "integer",
+                "audio_tokens": "integer",
+                "cached_tokens": "integer",
+                "reasoning_tokens": "integer",
+                "rejected_prediction_tokens": "integer"
+              },
+              "total_tokens": "integer",
+              "_redacted_fields": 6
+            }
+          },
+          "model_match": true,
+          "choices_count": 1,
+          "finish": "null",
+          "reported_usage": {
+            "prompt_tokens": 22,
+            "completion_tokens": 3,
+            "total_tokens": 25,
+            "reasoning_tokens": 1
+          }
+        },
+        {
+          "sequence": 6,
+          "event": "DONE"
+        }
+      ],
+      "eof": true,
+      "http_status": 200,
+      "content_check": "exact_OK",
+      "content_chars": 2,
+      "ends_with_newline": true
+    }
+  ],
+  "listed": [
+    "deepseek-v4.1-flash",
+    "glm-5.3-flash"
+  ],
+  "gateway_key_cleared": true,
+  "ended": "2026-12-23T13:16:41.017+00:00",
+  "injection_closed": true
+}
