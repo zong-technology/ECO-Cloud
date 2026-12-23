@@ -16,7 +16,12 @@ namespace DeskBox.CloudV1
     public sealed class BackupPlan
     {
         public Dictionary<string,string> Roots=new Dictionary<string,string>();
-        public DateTime First=DateTime.Today;
+        [ScriptIgnore] public DateTime First=DateTime.Today;
+        public string CalendarDate
+        {
+            get{return First.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);}
+            set{First=DateTime.ParseExact(value,"yyyy-MM-dd",CultureInfo.InvariantCulture);}
+        }
         public int Interval=1, Start=540, End=1080;
         public bool Enabled;
         public string Last="", Pending="";

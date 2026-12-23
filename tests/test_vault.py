@@ -69,3 +69,24 @@ class VaultTest(unittest.TestCase):
         key=restarted.issue("alice","restore")["ticket"]
         files=restarted.dispatch(None,"transfer",dict(ticket=key,action="list",after=0))
         self.assertEqual(files["items"][0]["size"],0)
+
+    def test_offline_backup_preserves_versions_and_draft(self):
+        from scripts.backup_core import create_backup, restore_backup, verify_backup
+        root=Path(self.tmp)
+        source=root/"source"
+        self.v=Vault(source)
+        self.write=self.v.issue("alice","backup")["ticket"]
+        key=self.begin(b"abc")
+        self.chunk(key,b"abc")
+        self.call("finish",upload=key)
+        draft=self.begin(b"two")
+        self.chunk(draft,b"two")
+        (source/"deskbox-vault"/"ignored.txt").write_text("unmanaged")
+        folder=create_backup(source,root/"copies",version="test",commit="isolation")
+        meta=verify_backup(folder)
+        self.assertEqual(len(meta["file_list"]),1)
+        restore_backup(folder,root/"new")
+        self.v=Vault(root/"new")
+        self.write=self.v.issue("alice","backup")["ticket"]
+        self.assertEqual(self.call("finish",upload=draft)["version"],2)
+        self.assertEqual(self.call("finish",upload=key)["version"],1)

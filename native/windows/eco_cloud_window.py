@@ -47,7 +47,7 @@ class Window:
         self.client = None
         self.events = queue.Queue()
         self.busy = False
-        self.path = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "ECO" / "cloud-server.txt"
+        self.path = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "ECO-P1A" / "cloud-server.txt"
         root.title("ECO · 云端工作区")
         root.geometry("840x600")
         root.minsize(560, 420)

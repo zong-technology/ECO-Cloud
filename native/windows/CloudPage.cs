@@ -30,7 +30,7 @@ namespace DeskBox.CloudV1
         }
         const string Api="/api/v1/deskbox/";
         readonly string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                                           "DeskBox","eco-cloud-origin.txt");
+                                           "DeskBox-P1A","eco-cloud-origin.txt");
         readonly TextBox host=new TextBox{Width=250,Text="https://"};
         readonly TextBox user=new TextBox{Width=112};
         readonly TextBox password=new TextBox{Width=112,UseSystemPasswordChar=true};

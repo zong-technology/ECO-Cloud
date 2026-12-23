@@ -1,0 +1,6 @@
+test_offline_backup_preserves_versions_and_draft (tests.test_vault.VaultTest.test_offline_backup_preserves_versions_and_draft) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.071s
+
+OK

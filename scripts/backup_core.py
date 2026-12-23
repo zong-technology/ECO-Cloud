@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import re
 import shutil
 import sqlite3
 import tempfile
@@ -60,6 +61,11 @@ def payload_paths(root):
             yield item
 
 
+def database_path(rel):
+    return (len(rel.parts) == 1 and rel.suffix.lower() in SQLITE_SUFFIXES
+            or bool(re.fullmatch(r"deskbox-vault/[0-9a-f]{64}\.sqlite3", rel.as_posix())))
+
+
 def inventory(root):
     """只选数据库、受管附件与运维回执。密钥和真实配置有独立通道。"""
     if not root.is_dir() or root.is_symlink():
@@ -70,6 +76,11 @@ def inventory(root):
             if item.is_symlink() or not item.is_file():
                 raise OpsError("数据库文件无效")
             selected.append(item)
+    vault = root / "deskbox-vault"
+    if vault.exists() or vault.is_symlink():
+        if vault.is_symlink() or not vault.is_dir():
+            raise OpsError("资料备份库目录无效")
+        selected.extend(file for file in payload_paths(vault) if database_path(file.relative_to(root)))
     pairing = root / "node-pairing.json"
     if pairing.exists() or pairing.is_symlink():
         if pairing.is_symlink() or not pairing.is_file():
@@ -88,7 +99,7 @@ def fingerprint(root, files):
     # 侦测文件集合变化，同时纳入 WAL / rollback journal 变化。
     observed = list(files)
     for file in files:
-        if file.parent == root and file.suffix.lower() in SQLITE_SUFFIXES:
+        if database_path(file.relative_to(root)):
             for suffix in ("-wal", "-journal"):
                 sidecar = Path(str(file) + suffix)
                 # SQLite 打开只读 WAL 库也会新建零字节日志。它没有可提交的帧。
@@ -153,7 +164,7 @@ def verify_backup(directory):
     size = 0
     for name in sorted(names):
         rel = safe_name(name)
-        if len(rel.parts) == 1 and rel.suffix.lower() in SQLITE_SUFFIXES:
+        if database_path(rel):
             db_names.add(name)
         elif not (rel.parts[0] in {"files", "operations"} and len(rel.parts) >= 2 or name in {"postgres.dump", "node-pairing.json"}):
             raise OpsError("备份包含未授权的资料类别")
@@ -200,8 +211,8 @@ def create_backup(data_dir, store, *, version, commit, tier="manual", pg_dump=No
             rel = original.relative_to(data_dir)
             target = payload / rel
             target.parent.mkdir(mode=0o700, exist_ok=True, parents=True)
-            if len(rel.parts) == 1 and rel.suffix.lower() in SQLITE_SUFFIXES:
-                db_versions[rel.name] = mirror_sqlite(original, target)
+            if database_path(rel):
+                db_versions[rel.as_posix()] = mirror_sqlite(original, target)
             else:
                 shutil.copyfile(original, target)
             target.chmod(0o600)

@@ -1,0 +1,10 @@
+Gtk not found (missing LD_LIBRARY_PATH to libgtk-x11-2.0.so.0?), using built-in colorscheme
+PASS WinForms Mono 760 备份计划 buttons 4
+PASS WinForms Mono 760 还原与版本对比 buttons 6
+PASS WinForms Mono 1060 备份计划 buttons 4
+PASS WinForms Mono 1060 还原与版本对比 buttons 6
+PASS assembled ECO Tk sign-in masked password and HTTPS
+Compilation succeeded - 17 warning(s)
+PASS DeskBox WinExe C#5 net48 245 files
+PASS NSIS readback ECO 3520 files 17770142 bytes a9abf16ee586c46b5122bc7321755114d932b390e4a7fc96468a9f335c3cd890
+PASS NSIS readback DeskBox 2 files 7195672 bytes 5c4dbeb9616f48ff0520046dd5d31f2e68bc87da6eb931d244537b4bdf5e0559

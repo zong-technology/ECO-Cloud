@@ -63,7 +63,7 @@ namespace DeskBox.CloudV1
             AutoScaleMode=AutoScaleMode.Dpi;Size=new Size(1050,710); MinimumSize=new Size(740,560);
             Padding=new Padding(14);StartPosition=FormStartPosition.CenterScreen;
             var account=CloudClient.Digest(new MemoryStream(Encoding.UTF8.GetBytes(api.Origin+"|"+api.Account)));
-            settings=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DeskBox","Vault",account,"plan.json");
+            settings=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DeskBox-P1A","Vault",account,"plan.json");
             plan=BackupPlan.Load(settings);
             if(File.Exists(settings+".log"))history.Text=String.Join(Environment.NewLine,File.ReadLines(settings+".log").Reverse().Take(40).Reverse())+Environment.NewLine;
             var controls=Row();controls.Dock=DockStyle.Bottom;

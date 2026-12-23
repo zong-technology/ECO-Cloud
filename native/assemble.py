@@ -46,6 +46,23 @@ Name: "{autoprograms}\\ECO Cloud"; Filename: "{app}\\ECO.exe"; Parameters: "--cl
     cs.mkdir()
     for file in (HERE/"windows").glob("*.cs"):
         (cs/file.name).write_text(file.read_text("utf-8"),encoding="utf-8-sig")
+    # Candidate builds must never fall back to production or migrate its data.
+    paths = desk/"src/Core/DataPaths.cs"
+    replace(paths, "        public static string Resolve()", """        public static string ResolveCandidate()
+        {
+            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                                      "DeskBox-P1A", "data");
+            Directory.CreateDirectory(folder);
+            if (!IsWritable(folder)) throw new IOException("候选版本数据目录不可写");
+            Resolved = folder;
+            return folder;
+        }
+
+        public static string Resolve()""")
+    replace(desk/"src/Program.cs", "var dataDir = DeskBox.Core.DataPaths.Resolve();",
+            "var dataDir = DeskBox.Core.DataPaths.ResolveCandidate();")
+    replace(desk/"src/Program.cs", "DeskBox.Core.DataPaths.MigrateIfNeeded();",
+            "// P1-A keeps existing installations isolated.")
     settings = desk/"src/UI/Views/SettingsCenterView.cs"
     replace(settings,'new NavItem { Key = "voice",','new NavItem { Key = "eco-v1", Icon = "☁", Title = "工程云端" },\n                new NavItem { Key = "voice",')
     replace(settings,'case "voice": return PageVoice();','case "eco-v1": return new global::DeskBox.CloudV1.CloudPage();\n                case "voice": return PageVoice();')
