@@ -1,5 +1,8 @@
 # 当前开发状态
 
+**RC2-native.1 候选，未通过生产验收。** [安装与各端配置](docs/NATIVE_RC2.md) · [实测与阻塞](docs/NATIVE_ACCEPTANCE.md)。保留 health.1 部署记录。应用镜像构建输入相同，新增预检、原生端和现场工具。
+
+
 Cloud 版本 `1.0.0-rc.2`，独立分支 `development/v1`。仓库历史记录每次开发基线，发行清单记录实际版本 SHA。
 
 RC2 新增服务器部署和模型配置向导。默认单域名覆盖三套客户端和 API/WSS，保留五域名及家庭节点部署方式。详细入口见 [部署文档](DEPLOYMENT.md)。

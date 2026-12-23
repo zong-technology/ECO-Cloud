@@ -1,3 +1,5 @@
+> 以下保留 health.1 的历史说明。native.1 请使用同版 NATIVE_RC2.md、Native1-Install.zip 和新清单，不能混用同名压缩包。
+
 # ECO Cloud RC2 新机安装与接入
 
 ## 先选择安装方式

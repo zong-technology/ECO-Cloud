@@ -1,5 +1,8 @@
 # ECO Cloud V1.0 RC2
 
+**RC2-native.1 候选，未通过生产验收。** [安装与各端配置](docs/NATIVE_RC2.md) · [实测与阻塞](docs/NATIVE_ACCEPTANCE.md)。保留 health.1 部署记录。应用镜像构建输入相同，新增预检、原生端和现场工具。
+
+
 新机首装请先读 [中文安装与多端接入](docs/RC2_QUICKSTART.md)，逐项状态见 [验收矩阵](docs/ACCEPTANCE_RC2.md)。
 
 ECO 生活助手、DeskBox 工程工作台和独立 Cloud 管理台。单机使用 SQLite。Cloud + NAS 模式由家庭节点向网关发起认证 WSS，业务数据库和附件留在该节点。Python、前端、共享契约、ESP32 工程和 .NET 离线解析器可独立复建。

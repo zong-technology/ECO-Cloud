@@ -1,3 +1,7 @@
+## RC2-native.1 · 候选
+
+增加 Windows 原生云工作区、DeskBox iOS 接入与独立 ECOPhone、Swift WSS 握手恢复和半双工语音，增加 Docker 卷预检、独立 TLS 代理和设备身份工具。本次沿用 health.1 服务端镜像、数据库和权限边界。详见 docs/NATIVE_ACCEPTANCE.md。
+
 # 变更记录
 
 ## 1.0.0-rc.2
