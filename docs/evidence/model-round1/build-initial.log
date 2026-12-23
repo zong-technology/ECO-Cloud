@@ -1,0 +1,5 @@
+
+> eco-cloud-clients@1.0.0-rc.2 build
+> tsc --noEmit && vite build
+
+admin-web/Trial.tsx(19,14): error TS2554: Expected 2 arguments, but got 1.

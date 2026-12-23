@@ -1,5 +1,6 @@
 """Isolated API tests. Replace the provider transport before exercising any request."""
 
+import asyncio
 import hashlib
 import json
 import os
@@ -180,6 +181,62 @@ class Checks(unittest.TestCase):
                 if event["type"] in ("done", "error"):
                     break
         return events
+
+    def test_no_credentials_and_bad_hard_limit(self):
+        self.action("disable")
+        self.start()
+        self.assertEqual(self.call()["status"], "blocked")
+        self.action("enable", 403)
+        for field, value in (
+            ("hard_remaining_micro_cny", 1000001),
+            ("dedicated_no_credit_no_recharge", False),
+            ("metered_usage_including_reasoning", False),
+            ("enforced_output_limit", False),
+            ("expires", 0),
+        ):
+            os.environ.update(authorization(self.root, self.key))
+            path = self.root / "review"
+            path.write_text(json.dumps(json.loads(path.read_bytes()) | {field: value}))
+            self.start()
+            self.action("enable", 403)
+            self.assertFalse(self.app.state.trial.key.get_secret_value())
+        self.assertFalse(self.provider.calls)
+
+    def test_race_and_stop_in_flight(self):
+        self.enable()
+        trial = self.app.state.trial
+
+        async def run():
+            waiting = asyncio.Event()
+
+            async def slow(req):
+                waiting.set()
+                await asyncio.sleep(15)
+
+            with patch.object(t, "transport", lambda: httpx.MockTransport(slow)):
+                job = asyncio.create_task(trial.execute("actor", A, "ordinary"))
+                await asyncio.wait_for(waiting.wait(), 3)
+                with self.assertRaises(t.ApiError) as err:
+                    await trial.execute("actor", B, "ordinary")
+                self.assertEqual(err.exception.code, "TRIAL_BUSY")
+                trial.action("revoke")
+                with self.assertRaises(t.ApiError) as revoked:
+                    await job
+                self.assertEqual(revoked.exception.code, "TRIAL_STOPPED")
+
+        asyncio.run(run())
+        state = self.call()
+        self.assertEqual((len(state["attempts"]), state["status"]), (2, "revoked"))
+        self.assertFalse(trial.key.get_secret_value())
+
+    def test_discovery_failure_keeps_settings(self):
+        self.call(ROOT, "PUT", dict(revision=0, budget_micro_cny=80000, whitelist=[B]))
+        self.provider.mode = "http"
+        self.action("enable")
+        self.action("refresh", 502)
+        self.assertEqual(self.call()["whitelist"], [B])
+        self.assertEqual(self.call()["attempts"][0]["http_status"], 503)
+        self.assertEqual(len(self.provider.calls), 1)
 
     def test_gate_rbac_zero_requests(self):
         self.call(expected=403, role="member")

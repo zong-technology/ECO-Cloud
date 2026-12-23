@@ -188,7 +188,9 @@ class Trial:
             row = db.execute("SELECT payload FROM trial WHERE id=1").fetchone()
             s = json.loads(row[0]) if row else State().model_dump()
             yield s
-            db.execute("INSERT OR REPLACE INTO trial VALUES(1,?)", (json.dumps(s),))
+            payload = json.dumps(s)
+            if not row or payload != row[0]:
+                db.execute("INSERT OR REPLACE INTO trial VALUES(1,?)", (payload,))
             db.commit()
         finally:
             db.close()
@@ -248,6 +250,11 @@ class Trial:
                 set(settings.whitelist)
             ) != len(settings.whitelist):
                 fail(422, "TRIAL_WHITELIST", "只能选择本轮批准的模型，不允许重复")
+            if (
+                s["status"] == "active"
+                and settings.budget_micro_cny <= s["reserved_micro_cny"]
+            ):
+                fail(409, "TRIAL_BUDGET", "预算不可低于或等于已用额度，请使用停用按钮")
             if settings.budget_micro_cny < s["reserved_micro_cny"] or (
                 s["attempts"] and settings.budget_micro_cny > s["budget_micro_cny"]
             ):
@@ -318,6 +325,7 @@ class Trial:
                 inp, out = plan.input_bound, OUTPUT
             if (
                 len(calls) >= MAX_REQUESTS
+                or s["reserved_micro_cny"] >= s["budget_micro_cny"]
                 or s["reserved_micro_cny"] + cost
                 > min(p.hard_remaining_micro_cny, s["budget_micro_cny"], MAX_MONEY)
                 or s["input_reserved"] + inp > MAX_INPUT
@@ -478,6 +486,11 @@ async def exchange(key, item, started, emit):
                     "TRIAL_HTTP",
                     f"供应商返回 HTTP {response.status_code}，未重试或跟随跳转",
                 )
+            if any(
+                re.search(r"(^|-)(cost|charge|billing|price|fee)(-|$)", name.lower())
+                for name in response.headers
+            ):
+                fail(502, "TRIAL_UNCERTAIN", "上游返回额外计费信息，请核账")
             if response.headers.get("content-encoding", "identity") != "identity":
                 raise ValueError
             media = (
@@ -492,10 +505,19 @@ async def exchange(key, item, started, emit):
                 if (
                     not isinstance(obj, dict)
                     or "error" in obj
-                    or any(k in obj for k in ("cost", "bill", "price", "billing"))
+                    or any(
+                        k in obj
+                        for k in ("cost", "bill", "price", "billing", "charge", "fee")
+                    )
                 ):
                     fail(502, "TRIAL_UNCERTAIN", "响应有错误或未知计费字段，须先核账")
                 if listing:
+                    if "usage" in obj or obj.get("has_more"):
+                        fail(
+                            502,
+                            "TRIAL_LIST",
+                            "列表存在未知用量或分页，停止且不自动翻页",
+                        )
                     data = obj["data"]
                     if not isinstance(data, list) or len(data) > 2048:
                         raise ValueError
@@ -567,6 +589,10 @@ async def exchange(key, item, started, emit):
                         or b > item.output_bound
                     ):
                         fail(502, "TRIAL_USAGE", "用量异常，已停止")
+                    details = usage.get("completion_tokens_details") or {}
+                    reasoning_tokens = details.get("reasoning_tokens", 0)
+                    if type(reasoning_tokens) != int or not 0 <= reasoning_tokens <= b:
+                        fail(502, "TRIAL_USAGE", "推理用量异常，已停止")
                     item.input_tokens, item.output_tokens = a, b
                     metered = True
             if not metered or not finished or answer != "OK":

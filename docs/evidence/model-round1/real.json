@@ -1,0 +1,18 @@
+{
+  "scope": "RC2-native.1 / round 1 / https://api.ccmax.lol/v1",
+  "result": "BLOCKED",
+  "reason": ["NO_TEMPORARY_CREDENTIAL", "PROVIDER_HARD_CAP_UNVERIFIED", "NO_VERIFIED_BILLING_AND_TOKEN_BOUNDS"],
+  "key_injected": false,
+  "provider_http_attempts": 0,
+  "request_limit": 10,
+  "external_requests": [],
+  "discovery": {"requests": 0, "returned_models": null},
+  "models": [
+    {"id": "deepseek-v4.1-flash", "ordinary": 0, "stream": 0, "input_tokens": 0, "output_tokens": 0, "first_ms": null},
+    {"id": "glm-5.3-flash", "ordinary": 0, "stream": 0, "input_tokens": 0, "output_tokens": 0, "first_ms": null}
+  ],
+  "reserved_micro_cny": 0,
+  "request_cost_cny": 0,
+  "provider_invoice_verified": false,
+  "supplier_revocation": "NOT_APPLICABLE_NO_CREDENTIAL"
+}
