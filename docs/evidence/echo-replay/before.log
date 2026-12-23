@@ -1,0 +1,15 @@
+test_09_ordinary (tests.test_echo_replay.Replay.test_09_ordinary) ...
+test_10_observed_prefix_still_requires_termination (tests.test_echo_replay.Replay.test_10_observed_prefix_still_requires_termination) ... ERROR
+test_10_prefix_plus_synthetic_complete_tail (tests.test_echo_replay.Replay.test_10_prefix_plus_synthetic_complete_tail) ...
+ERROR: test_09_ordinary (tests.test_echo_replay.Replay.test_09_ordinary) (mark='.')
+backend.common.ApiError: 合成指令未返回预期 OK，已停止
+ERROR: test_09_ordinary (tests.test_echo_replay.Replay.test_09_ordinary) (mark='。')
+backend.common.ApiError: 合成指令未返回预期 OK，已停止
+ERROR: test_10_observed_prefix_still_requires_termination (tests.test_echo_replay.Replay.test_10_observed_prefix_still_requires_termination)
+backend.common.ApiError: 合成指令未返回预期 OK，已停止
+ERROR: test_10_prefix_plus_synthetic_complete_tail (tests.test_echo_replay.Replay.test_10_prefix_plus_synthetic_complete_tail) (mark='.')
+backend.common.ApiError: 合成指令未返回预期 OK，已停止
+ERROR: test_10_prefix_plus_synthetic_complete_tail (tests.test_echo_replay.Replay.test_10_prefix_plus_synthetic_complete_tail) (mark='。')
+backend.common.ApiError: 合成指令未返回预期 OK，已停止
+Ran 3 tests in 0.042s
+FAILED (errors=5)

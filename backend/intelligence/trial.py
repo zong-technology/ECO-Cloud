@@ -505,6 +505,16 @@ def _record_usage(item, usage):
     item.input_tokens, item.output_tokens = a, b
 
 
+def _echo_prefix(raw: str) -> str:
+    """Only the fixed trial prompt has an expected answer. Never filter normal chat."""
+    # An unfinished stream may have only padding or O. Allow punctuation only
+    # directly after OK, including when it arrives in a separate delta.
+    match = re.fullmatch(r"[ \t\r\n]{0,16}(?:(O)|(OK)[.。]?[ \t\r\n]{0,16})?", raw)
+    if not match:
+        fail(502, "TRIAL_CONTENT", "合成指令未返回预期 OK，已停止")
+    return match[1] or match[2] or ""
+
+
 async def exchange(key, item, started, emit):
     listing = item.kind == "list"
     streaming = item.kind == "stream"
@@ -550,7 +560,7 @@ async def exchange(key, item, started, emit):
             )
             if media != ("text/event-stream" if streaming else "application/json"):
                 raise ValueError
-            answer = ""
+            raw_answer = answer = ""
             finished = False
             metered = False
             async for obj in frames(response, streaming):
@@ -616,15 +626,12 @@ async def exchange(key, item, started, emit):
                         raise ValueError
                     _record_usage(item, usage)
                     metered = True
-                if not streaming:
-                    # Only ASCII padding around the exact, case-sensitive echo.
-                    if not re.fullmatch(r"[ \t\r\n]{0,16}OK[ \t\r\n]{0,16}", chunk):
-                        fail(502, "TRIAL_CONTENT", "合成指令未返回预期 OK，已停止")
-                    chunk = "OK"
                 if chunk:
-                    answer += chunk
-                    if not "OK".startswith(answer):
-                        fail(502, "TRIAL_CONTENT", "合成指令未返回预期 OK，已停止")
+                    raw_answer += chunk
+                    canonical = _echo_prefix(raw_answer)
+                    chunk = canonical[len(answer):]
+                    answer = canonical
+                if chunk:
                     if item.first_ms is None:
                         item.first_ms = round((time.monotonic() - started) * 1000)
                     if streaming:
@@ -634,8 +641,10 @@ async def exchange(key, item, started, emit):
                             "mode": "external",
                             "model": PREFIX + item.model,
                         })
-            if not metered or not finished or answer != "OK":
+            if not metered or not finished:
                 fail(502, "TRIAL_USAGE", "缺少可核实的完整回复与用量，已停止")
+            if answer != "OK":
+                fail(502, "TRIAL_CONTENT", "合成指令未返回预期 OK，已停止")
             return answer
 
 

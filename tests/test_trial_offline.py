@@ -87,7 +87,7 @@ class Offline:
         return self.response
 
 
-class Gateway(Offline, unittest.TestCase):
+class Client(Offline):
     def setUp(self):
         self.isolate()
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -127,6 +127,8 @@ class Gateway(Offline, unittest.TestCase):
             self.assertEqual((event["text"], event["model"]), ("OK", self.body()["model"]))
         self.assert_receipt(counts)
 
+
+class Gateway(Client, unittest.TestCase):
     def test_deepseek_ordinary_ascii_padding(self):
         self.model = A
         self.response = ordinary("\r\nOK\n")
@@ -170,12 +172,14 @@ class Gateway(Offline, unittest.TestCase):
         self.assertNotIn(self.key, json.dumps(state))
 
 
-class Bounds(Offline, unittest.IsolatedAsyncioTestCase):
+class Exchange(Offline):
+    stream_model = B
+
     def setUp(self):
         self.isolate()
 
     async def exchange(self, response, *, stream_mode=True):
-        self.model = B if stream_mode else A
+        self.model = self.stream_model if stream_mode else A
         self.response = response
         self.chunks = []
         self.item = trial.Entry(
@@ -196,8 +200,10 @@ class Bounds(Offline, unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.requests, count + 1)
         self.assertIn(self.chunks, ([], ["OK"]))
 
+
+class Bounds(Exchange, unittest.IsolatedAsyncioTestCase):
     async def test_padding_cannot_hide_other_text_or_controls(self):
-        for text in (" OK. ", "ok", "O K", "O\nK", "OK\x00", "OK\u200b", "ＯＫ",
+        for text in (" OK.. ", "OK.。", "OK. extra", "OK .", "ok", "O K", "O\nK", "OK\x00", "OK\u200b", "ＯＫ",
                      "OK\u00a0", " " * 17 + "OK", "OK\nsecret", "\t", "OKOK"):
             with self.subTest(text=repr(text)), self.assertRaises(ApiError) as caught:
                 await self.exchange(ordinary(text), stream_mode=False)
