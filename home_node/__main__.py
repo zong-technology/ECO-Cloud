@@ -38,7 +38,11 @@ def main():
     store = Store(directory, os.getenv("DATABASE_URL") or None)
     node = NodeClient(store, url, token, directory, ca)
     try:
-        asyncio.run(node.session() if args.once else node.run())
+        if os.getenv("ECO_VAULT_DIRECT_URL") and not args.once:
+            from .direct import serve
+            asyncio.run(serve(node, os.environ["ECO_VAULT_CERT"], os.environ["ECO_VAULT_KEY"]))
+        else:
+            asyncio.run(node.session() if args.once else node.run())
     except KeyboardInterrupt:
         pass
 

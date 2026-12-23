@@ -79,7 +79,7 @@ namespace DeskBox.CloudV1
             connected.Visible=false;
             if(File.Exists(path))try{host.Text=File.ReadAllText(path);}catch(IOException){}
             signIn.Controls.AddRange(new Control[]{Caption("服务器"),host,Caption("账号"),user,Caption("密码"),password,Act("登录",Login)});
-            connected.Controls.AddRange(new Control[]{projects,Act("刷新项目",RefreshProjects),Act("退出登录",Logout)});
+            connected.Controls.AddRange(new Control[]{projects,Act("刷新项目",RefreshProjects),Act("资料备份与恢复中心",()=>{VaultCenter.Open(api);return Task.CompletedTask;}),Act("退出登录",Logout)});
             var list=new TabPage("工程记录");var chat=new TabPage("对话 · 仅发送本次输入");
             tabs.TabPages.Add(list);tabs.TabPages.Add(chat);
             var actions=Bar();kind.Items.AddRange(new object[]{"任务","事件","文件索引"});kind.SelectedIndex=0;
@@ -94,7 +94,8 @@ namespace DeskBox.CloudV1
             kind.SelectionChangeCommitted+=delegate {rows.Items.Clear();content.Clear();Run(LoadRows);};
             Disposed+=async delegate {
                 if(job!=null)job.Cancel();
-                if(api!=null)try{await api.Logout();}catch(Exception){}
+                if(VaultCenter.Uses(api))VaultCenter.Keep(api);
+                else if(api!=null)try{await api.Logout();}catch(Exception){}
             };
         }
         async Task Login()
@@ -115,6 +116,7 @@ namespace DeskBox.CloudV1
         }
         async Task Logout()
         {
+            if(VaultCenter.Uses(api))throw new ArgumentException("请先关闭备份与恢复中心");
             var old=api;api=null;projects.Items.Clear();rows.Items.Clear();models.Items.Clear();
             answer.Clear();content.Clear();question.Clear();connected.Visible=tabs.Visible=false;signIn.Visible=true;
             await old.Logout();

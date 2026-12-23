@@ -1,0 +1,13 @@
+# 仅在 NAS 本机与 compose.nas.yml 合并。绑定专用局域网地址，禁止公网映射。
+services:
+  node:
+    ports:
+      - "${ECO_VAULT_LAN_IP:?指定 NAS 局域网 IP}:8843:8843"
+    environment:
+      ECO_VAULT_DIRECT_URL: ${ECO_VAULT_DIRECT_URL:?请输入含端口的 HTTPS 来源}
+      ECO_VAULT_CERT: /run/secrets/vault_cert
+      ECO_VAULT_KEY: /run/secrets/vault_key
+    secrets: [vault_cert, vault_key]
+secrets:
+  vault_cert: {file: "${ECO_SECRETS_DIR}/vault.crt"}
+  vault_key: {file: "${ECO_SECRETS_DIR}/vault.key"}

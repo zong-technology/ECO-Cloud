@@ -6,6 +6,7 @@ from uuid import uuid4
 from .database import Database
 from .errors import StorageFault
 from .files import Files
+from .vault import Vault
 from .records import KINDS, Scope, bad, digest, encode, identifier, now, record_data
 
 READS = frozenset({"get", "list", "history", "file_read", "file_stat"})
@@ -17,9 +18,12 @@ class Store:
     def __init__(self, directory, database_url=None):
         self.db = Database(directory, database_url)
         self.files = Files(directory)
+        self.vault = Vault(directory)
 
     def execute(self, user, domain, op, payload, key=None):
         identifier(user)
+        if domain == "vault":
+            return self.vault.dispatch(user, op, payload)
         if domain not in KINDS or op not in READS | WRITES or not isinstance(payload, dict):
             raise bad("未登记的数据操作")
         kind = payload.get("kind")

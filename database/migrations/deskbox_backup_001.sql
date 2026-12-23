@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS backup_jobs (
+ owner TEXT NOT NULL REFERENCES users(id), job TEXT NOT NULL, kind TEXT NOT NULL,
+ state TEXT NOT NULL, files INTEGER NOT NULL, transferred INTEGER NOT NULL,
+ failures INTEGER NOT NULL, updated TEXT NOT NULL, PRIMARY KEY(owner,job));

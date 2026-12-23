@@ -109,6 +109,8 @@ class HomeLink:
                 reply.cancel()
 
     async def call(self, owner, domain, op, payload, key, request_id, allow_queue):
+        if domain == "vault" and op in ("issue", "transfer"):
+            return await self.rpc(owner, dict(domain=domain, op=op, payload=payload), request_id)
         if domain not in KINDS or payload.get("kind") not in KINDS[domain] or op not in READS | WRITES:
             raise StorageFault(422, "INVALID_OPERATION", "未登记的数据操作")
         command = {"domain": domain, "op": op, "payload": payload, "key": key}
