@@ -21,6 +21,8 @@ class ManagedProfile(Profile):
     @model_validator(mode="after")
     def web_constraints(self):
         u = urlsplit(self.base_url)
+        if u.hostname=="api.ccmax.lol" or self.id.startswith("trial."):
+            raise ValueError("联调来源和编号仅允许走专用授权入口")
         if self.key_env or self.adapter == "test" or u.scheme != "https" or u.port not in (None,443):
             raise ValueError("后台仅允许 HTTPS 443，不能引用宿主环境变量")
         if not self.capabilities.intersection({"text","reasoning","vision","audio_input","audio_output"}):

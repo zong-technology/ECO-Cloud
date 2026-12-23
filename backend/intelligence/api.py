@@ -14,11 +14,13 @@ from .contracts import Chat, ChatResult, ModelChoice, ModelList, Options, Vision
 from .gateway import FRAME_BYTES, MAX_FRAMES, MAX_IMAGE, activity, chat, prepare_image, vision
 from .registry import registry
 from .management import router as management
+from .trial import router as trials
 from backend.storage import dispatch
 from .sockets import accept_session
 
 router = APIRouter(tags=["AI、语音与视觉"])
 router.include_router(management)
+router.include_router(trials)
 
 
 async def ignore_delta(_):
@@ -28,7 +30,8 @@ async def ignore_delta(_):
 @router.get("/api/v1/models", response_model=ModelList)
 def models(request: Request, user: Principal = Depends(current_user)):
     reg = registry(request)
-    return {"models":[p.public() for p in reg.profiles.values()],"default_model":reg.default(),
+    extra = request.app.state.trial.public() if user.role=="admin" else []
+    return {"models":[p.public() for p in reg.profiles.values()]+extra,"default_model":reg.default(),
             "usage":reg.usage(None if user.role == "admin" else user.id)}
 
 

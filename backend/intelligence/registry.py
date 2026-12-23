@@ -72,6 +72,8 @@ class Profile(BaseModel):
         return "test" if self.adapter == "test" else "external"
 
     def key(self):
+        if self.key_env == "ECO_TEST_API_KEY" or urlsplit(self.base_url).hostname == "api.ccmax.lol":
+            raise ApiError(403,"TRIAL_REQUIRED","该接口仅允许使用服务器限额联调入口")
         if self._secret is not None:
             return self._secret.get_secret_value()
         value = os.getenv(self.key_env, "") if self.key_env else ""

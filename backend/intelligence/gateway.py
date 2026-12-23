@@ -21,6 +21,7 @@ from backend.upstream.models import GatewayError, OpenAICompatible
 from backend.upstream.settings import Personality
 from .contracts import Chat, Vision, TaskProposal
 from .registry import registry
+from .trial import PREFIX, trial_chat
 
 MAX_IMAGE = 512 * 1024
 WIDTH_LIMIT = 4096
@@ -151,6 +152,8 @@ async def generate(conn, owner, profile, messages, *, capability="text", probe=F
 
 
 async def chat(conn, owner, body: Chat, emit, *, history=(), probe=False):
+    if body.model and body.model.startswith(PREFIX):
+        return await trial_chat(conn,owner,body,emit,history,probe)
     reg = registry(conn)
     capability = "reasoning" if body.reasoning else "text"
     primary = reg.choose(capability,body.model,body.authorized_models)

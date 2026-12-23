@@ -27,12 +27,15 @@ def create_app(config: Config | None = None):
             app.state.ai_registry = load_registry(app.state.config.data_dir)
         except Exception:
             raise RuntimeError("服务器模型配置不可用，请核对目录、密钥与模型编号") from None
+        from .intelligence.trial import Trial
+        app.state.trial = Trial(app.state.config.data_dir)
         app.state.process = psutil.Process()
         app.state.process.cpu_percent()
         await home_link.startup_home(app)
         try:
             yield
         finally:
+            app.state.trial.clear()
             await home_link.shutdown_home(app)
 
     app = FastAPI(
