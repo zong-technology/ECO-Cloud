@@ -17,7 +17,10 @@ def replace(path, anchor, value):
 
 def build(release, output):
     manifest = json.loads((release/"manifests/release.json").read_bytes())
-    if manifest["source_commit"] != "f17daf69eba964c250c0b068aa37fdbffd11bde8":
+    pins=json.loads((HERE.parent/"manifests/upstream.json").read_bytes())
+    if (manifest.get("application_version")!="1.0.0-rc.2" or
+            any(not manifest["sources"][name].get("included") or
+                manifest["sources"][name]["commit"]!=pins[name]["commit"] for name in ("ECO","DeskBox"))):
         raise ValueError("请使用验签通过的 RC2-health.1")
     output.mkdir(parents=True,exist_ok=False)
     for product in ["ECO","DeskBox"]:

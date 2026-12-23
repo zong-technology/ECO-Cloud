@@ -84,7 +84,17 @@ async def environment(name, shaped=True, mode="local"):
                 assert head[0].startswith("POST /v1/chat/completions ") and body["stream"]
                 requests.append(body["model"])
                 writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n")
-                for part in "cloud-stream":
+                if body.get("tools"):
+                    assert body["tools"][0]["function"]["name"]=="suggest_task"
+                    call={"index":0,"function":{"name":"suggest_task","arguments":json.dumps({"title":"review"})}}
+                    event={"choices":[{"delta":{"tool_calls":[call]},"finish_reason":"tool_calls"}]}
+                    writer.write(("data: "+json.dumps(event)+"\n\n").encode())
+                    reply=""
+                elif isinstance(body["messages"][-1]["content"],list):
+                    reply="blue"
+                else:
+                    reply="cloud-stream"
+                for part in reply:
                     packet={"choices":[{"delta":{"content":part}}]}
                     writer.write(("data: "+json.dumps(packet)+"\n\n").encode())
                     await writer.drain()
@@ -124,7 +134,8 @@ async def environment(name, shaped=True, mode="local"):
         create_user(config,"tester",password,"admin")
         profiles=[dict(id=m,model=m,provider="isolated",adapter=m,key_env="LAB_SSE_KEY",
                        base_url="http://127.0.0.1:%d/v1"%stub.sockets[0].getsockname()[1],
-                       capabilities=["text","streaming"],input_usd_per_million=1,output_usd_per_million=2)
+                       capabilities=["text","streaming","vision","function_calling"] if m=="openai" else ["text","streaming"],
+                       media_ceiling_micro_usd=10,input_usd_per_million=1,output_usd_per_million=2)
                   for m in ("openai","deepseek")]
         app.state.ai_registry=Registry(config.data_dir,Catalog(models=profiles,daily_micro_usd=100000,monthly_micro_usd=100000))
         if shaped:

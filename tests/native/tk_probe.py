@@ -39,6 +39,20 @@ for i,needle in [(1,"personal"),(2,"client interop")]:
     click(page,"刷新云端")
     box=next(w for w in page.winfo_children() if isinstance(w,tk.Listbox))
     assert needle in box.get(0)
+if "--tool-fixture" in sys.argv:
+    from unittest.mock import patch
+    from urllib.parse import urlsplit
+    assert urlsplit(sys.argv[1]).hostname in ("localhost","127.0.0.1")
+    tabs.select(0)
+    window.model.set("openai")
+    for approve in (False,True):
+        window.prompt.insert(0,"fixture")
+        window.propose.set(True)
+        with patch("tkinter.messagebox.askyesno",side_effect=[True,approve]) as prompt:
+            click(window.prompt.master,"发送")
+            assert prompt.call_count==2
+        assert window.status.get().startswith("已保存生活任务" if approve else "已放弃待办提议")
+    print("PASS Tk rejected and explicitly confirmed proposal")
 click(window.body.winfo_children()[0],"退出登录")
 assert window.client is None and window.path.read_text().strip()==sys.argv[1]
 root.destroy()

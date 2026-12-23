@@ -1,0 +1,3 @@
+PASS Tk rejected and explicitly confirmed proposal
+PASS Tk login, chat, refresh tasks and memory, logout
+PASS two synthetic proposals, one persisted record

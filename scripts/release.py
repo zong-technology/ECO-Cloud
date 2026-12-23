@@ -143,6 +143,50 @@ def oci_identities(archive, images):
     return result
 
 
+
+def reuse_health_image(base, public_key, cloud, target, version, commit):
+    """仅在 health.1 镜像全部构建输入一致时换发行标签。所有内容寻址对象保持不变。"""
+    from io import BytesIO
+    old = verify_release(base, public_key)
+    if (old["source_commit"] != "f17daf69eba964c250c0b068aa37fdbffd11bde8"
+            or version != old["application_version"] or len(old["images"]) != 1):
+        raise OpsError("须使用原版 RC2-health.1 及其公钥")
+    inputs = ("Dockerfile","VERSION","requirements.lock","local-agent","backend","database",
+              "home_node","manifests","apps/dist","deploy/entrypoint.py")
+    def inventory(root):
+        paths = (root/p for p in inputs)
+        return {f.relative_to(root):digest(f) for p in paths
+                for f in (payload_paths(p) if p.is_dir() else [p])}
+    if inventory(cloud) != inventory(base/"source/ECO-Cloud"):
+        raise OpsError("镜像构建输入已改变，请重新构建")
+    old_ref, image_id = next(iter(old["images"].items()))
+    new_ref = "eco-cloud:" + version + "-" + commit[:12]
+    before,after = old_ref.split(":")[1],new_ref.split(":")[1]
+    target.parent.mkdir()
+    with tarfile.open(base/"offline/images.tar.gz","r|gz") as src, gzip.open(target,"wb",compresslevel=3) as gz:
+        with tarfile.open(fileobj=gz,mode="w|") as dst:
+            for item in src:
+                if item.isdir():
+                    dst.addfile(item)
+                    continue
+                if not item.isfile():
+                    raise OpsError("镜像内存在非普通文件")
+                with src.extractfile(item) as data:
+                    if item.name in ("manifest.json","index.json","repositories"):
+                        content = data.read().replace(before.encode(),after.encode())
+                        if after.encode() not in content:
+                            raise OpsError("归档标签不匹配")
+                        item.size = len(content)
+                        dst.addfile(item, BytesIO(content))
+                    else:
+                        dst.addfile(item, data)
+    images = {new_ref:image_id}
+    identities = oci_identities(target, images)
+    if identities.get(new_ref) != old["oci_identities"][old_ref]:
+        raise OpsError("OCI 配置或清单摘要已改变")
+    return images,identities
+
+
 def build_release(args):
     output_dir = Path(args.output).resolve()
     upstream = dict(item.split("=", 1) for item in args.upstream)
@@ -187,6 +231,11 @@ def build_release(args):
                 shutil.copyfile(entry, stage / "deploy" / entry.name)
         images = {}
         identities = {}
+        if getattr(args, "health_release", None):
+            if args.image or not args.health_public_key:
+                raise OpsError("复用镜像时须提供独立公钥，不能同时使用 --image")
+            images, identities = reuse_health_image(args.health_release, args.health_public_key, cloud,
+                    stage/"offline/images.tar.gz", version, source_commit)
         if args.image:
             folder = stage / "offline"
             folder.mkdir()
@@ -248,6 +297,8 @@ def main():
     parser.add_argument("--ref", default="HEAD")
     parser.add_argument("--upstream", action="append", default=[], metavar="NAME=GIT_DIR")
     parser.add_argument("--image", action="append", default=[], help="归档一个已核对的本机镜像，可重复")
+    parser.add_argument("--health-release", type=Path, help="仅供构建输入与 health.1 完全一致的客户端和运维修订")
+    parser.add_argument("--health-public-key", type=Path)
     parser.add_argument("--wheelhouse", type=Path)
     parser.add_argument("--sign-key", type=Path)
     parser.add_argument("--archive", action="store_true")

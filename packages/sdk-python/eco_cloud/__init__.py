@@ -132,6 +132,20 @@ class Client:
                 if event["type"]=="done":
                     return
 
+    def inspect_png(self, image, *, model="local-test", approved=False):
+        """临时上传一张 PNG，不请求保存。只有获准的单个模型能收到图片。"""
+        if not self._token or not model or (model!="local-test" and approved is not True):
+            raise ValueError("请先登录并确认图片外发")
+        if len(image)>524288 or not image.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise ValueError("需要 512 KiB 以内的 PNG")
+        result=self._client.post("/api/v1/eco/vision",headers={
+            "Authorization":"Bearer "+self._token,"X-Request-ID":uuid4().hex},
+            files={"file":("image.png",image,"image/png")},
+            data={"question":"图片的主要颜色是什么？","model":model,
+                  "authorized_models":model if model!="local-test" else ""})
+        result.raise_for_status()
+        return result.json()
+
     def tasks(self):
         return self.request("GET","/api/v1/eco/tasks")
 

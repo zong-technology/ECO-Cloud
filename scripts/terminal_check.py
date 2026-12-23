@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 import httpx
 
 root=Path(__file__).resolve().parents[1]
-sys.path.insert(0,str(root/"packages/sdk-python"))
+sys.path.insert(0,str(root/("sdk" if (root/"sdk").is_dir() else "packages")/"sdk-python"))
 from eco_cloud import APIError, Client
 
 
@@ -46,6 +46,41 @@ def stream(api,user,model=None,confirm=input):
                   "总 ms",round((time.monotonic()-start)*1000,1))
             return
     raise ValueError("流式回执缺失")
+
+
+def capability(api,user,model,kind,confirm=input):
+    """用程序生成的色块或固定工具提示检查外部适配器，无文件访问和任务写入。"""
+    catalog=api.request("GET","/api/v1/models")
+    usage=catalog["usage"]
+    if user["role"]!="admin" or min(usage["daily_limit_micro_usd"],usage["monthly_limit_micro_usd"])<=0:
+        raise Blocked("需要管理员及正数日、月预算")
+    caps={"vision"} if kind=="vision" else {"text","function_calling"}
+    if not any(m["id"]==model and m["mode"]=="external" and m["enabled"]
+               and caps<=set(m["capabilities"]) for m in catalog["models"]):
+        raise Blocked("请检查服务端的能力登记")
+    sample="生成的蓝色图案" if kind=="vision" else "固定待办提议请求"
+    if confirm("会外发"+sample+"并可能计费。输入模型编号确认：")!=model:
+        raise Blocked("取消外发")
+    if kind=="vision":
+        import struct
+        import zlib
+        def chunk(label,data):
+            return struct.pack(">I",len(data))+label+data+struct.pack(">I",zlib.crc32(label+data))
+        png=(b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",128,128,8,2,0,0,0))
+             +chunk(b"IDAT",zlib.compress((bytes([0])+bytes([0,0,255])*128)*128))+chunk(b"IEND",b""))
+        result=api.inspect_png(png,model=model,approved=True)
+        if result["width"]!=128 or result["height"]!=128 or not result["text"].strip():
+            raise ValueError("视觉回执缺失")
+        if "蓝" not in result["text"] and "blue" not in result["text"].lower():
+            raise ValueError("未识别预期颜色")
+    else:
+        result=api.request("POST","/api/v1/eco/chat",data={"text":"请调用 suggest_task 提议一条名为 review 的生活待办。",
+                           "model":model,"authorized_models":[model],"propose_task":True})
+        if (result.get("task_proposal") or {}).get("title")!="review":
+            raise ValueError("模型未提供指定待办提议")
+    if result["model"]!=model or result["mode"]!="external":
+        raise ValueError("错误模型")
+    print("PASS",kind,"指定模型返回预期结果，未申请保存")
 
 
 def watch_node(api,seconds):
@@ -114,6 +149,8 @@ def main():
     p.add_argument("--ca",type=Path,help="经核对的根 CA 文件，仅当前进程")
     options=p.add_mutually_exclusive_group()
     options.add_argument("--paid-model")
+    options.add_argument("--paid-vision")
+    options.add_argument("--paid-tool")
     options.add_argument("--node",action="store_true")
     options.add_argument("--node-reconnect",action="store_true")
     options.add_argument("--device-id")
@@ -127,11 +164,13 @@ def main():
     if a.ca:
         os.environ["SSL_CERT_FILE"]=str(a.ca.resolve(strict=True))
     tls=ssl.create_default_context(cafile=a.ca)
-    with Client(a.origin,transport=httpx.HTTPTransport(verify=tls,trust_env=False)) as api:
+    with Client(a.origin,timeout=130,transport=httpx.HTTPTransport(verify=tls,trust_env=False)) as api:
         user=api.login(a.user,getpass.getpass("密码（隐藏）："))
         try:
             print("PASS HTTPS 登录")
             stream(api,user,a.paid_model)
+            if a.paid_vision or a.paid_tool:
+                capability(api,user,a.paid_vision or a.paid_tool,"vision" if a.paid_vision else "tool")
             if a.node or a.node_reconnect:
                 watch_node(api,180 if a.node_reconnect else 0)
             if a.device_id:

@@ -1,0 +1,12 @@
+PASS WSS test 分片 2 首段 ms 91.9 总 ms 92.0
+PASS 拒绝计费时无请求
+PASS WSS external 分片 12 首段 ms 91.5 总 ms 1100.5
+PASS vision 指定模型返回预期结果，未申请保存
+PASS tool 指定模型返回预期结果，未申请保存
+PASS S3 WSS 模拟 {"source": "esp32-protocol-simulator", "audio_frames_sent": 16, "audio_bytes_received": 7680, "turns": 2, "ping_ms": 2.107, "first_audio_ms": 42.298, "image_round_trip_ms": 87.327, "image_size": [320, 240], "reconnect_ms": 92.041}
+PASS ESP8266 模拟设备重连、命令重发、重复确认和音视频拒绝
+PASS 远程节点在线，待同步 0 冲突 0
+请在隔离节点手动断开并恢复连接。工具不会改变网络或处理冲突。
+已观察到离线，请恢复连接
+PASS 原节点重新上线且队列为空，观测间隔秒 2.0
+PASS DNS WSS Home Node 同一身份重连与记忆去重

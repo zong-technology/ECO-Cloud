@@ -2,15 +2,12 @@
 import asyncio
 from contextlib import suppress
 import json
-import os
-import ssl
-import time
 
 import httpx
 from firmware.simulator.__main__ import run as simulate
 from home_node.client import NodeClient
 from home_node.store import Store
-from scripts.terminal_check import Blocked, Client, device, stream, watch_node
+from scripts.terminal_check import Blocked, Client, capability, stream, watch_node
 from tests.after_migration import light_device
 from tests.native_lab import environment
 
@@ -31,6 +28,9 @@ async def devices():
                         raise AssertionError()
                     stream(api,user,"deepseek",lambda message:"deepseek")
                     assert calls==["deepseek"]
+                    for kind in ("vision","tool"):
+                        capability(api,user,"openai",kind,lambda message:"openai")
+                    assert not api.tasks()["items"]
                     ws=url.replace("https:","wss:")
                     for profile in ("standard","esp8266"):
                         pair=api.request("POST","/api/v1/devices/pair",data={
@@ -46,7 +46,7 @@ async def devices():
                                 light_device(api,ws,pair)
                         finally:
                             assert api.request("DELETE","/api/v1/devices/"+pair["id"])["revoked"]
-                    assert calls==["deepseek"]
+                    assert calls==["deepseek","openai","openai"]
                 finally:
                     api.logout()
         await asyncio.to_thread(run)

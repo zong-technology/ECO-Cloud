@@ -101,9 +101,12 @@ class Window:
             page = ttk.Frame(tabs, padding=8)
             tabs.add(page, text="对话")
             ids = [m["id"] for m in models["models"] if m["enabled"] and {"text","streaming"} <= set(m["capabilities"])]
+            self.task_models = {m["id"] for m in models["models"] if "function_calling" in m["capabilities"]}
+            self.propose = tk.BooleanVar(value=False)
             self.model = ttk.Combobox(page, state="readonly", values=ids)
             self.model.set(models["default_model"] if models["default_model"] in ids else "local-test")
             self.model.pack(anchor="w")
+            ttk.Checkbutton(page,text="本轮允许生成待办提议（另行确认才保存）",variable=self.propose).pack(anchor="w")
             self.transcript = tk.Text(page, wrap="word", state="disabled", height=8)
             self.transcript.pack(fill="both", expand=True, pady=8)
             self.prompt = ttk.Entry(page)
@@ -123,18 +126,37 @@ class Window:
         text, model = self.prompt.get().strip(), self.model.get()
         if not text or self.busy:
             return
+        propose=self.propose.get()
+        if propose and model not in self.task_models:
+            self.status.set("此模型未登记待办提议能力，请切换模型或取消勾选")
+            return
         if model != "local-test" and not messagebox.askyesno("外部模型授权", f"将本次内容发给 {model}，可能计费。继续？"):
             return
+        self.propose.set(False)
         self.prompt.delete(0,"end")
         self.append(f"\n我  {text}\n{model}  ")
         def send():
-            for part in self.client.stream_chat(text, model=model, authorized_models=[model] if model!="local-test" else []):
+            for part in self.client.stream_chat(text, model=model, propose_task=propose, authorized_models=[model] if model!="local-test" else []):
                 if part["type"] == "delta":
                     self.events.put((self.append, part["text"], False))
                 if part["type"] == "done":
-                    return "模型回执 · " + part["mode"]
+                    if part.get("model")!=model or part["mode"]!=("test" if model=="local-test" else "external"):
+                        raise ConnectionError()
+                    return part
             raise ConnectionError()
-        self.run(send,self.status.set)
+        def received(part):
+            self.status.set("模型回执 · " + part["mode"])
+            proposal=part.get("task_proposal")
+            if not propose or not proposal:
+                return
+            title=proposal["title"]
+            if messagebox.askyesno("待办提议","确认将以下待办写入当前账号？\n"+title):
+                key=uuid4().hex
+                self.run(lambda:self.client.create_task(title,confirmed=True,key=key),
+                         lambda row:self.status.set("已保存生活任务 · "+row["item"]["id"]))
+            else:
+                self.status.set("已放弃待办提议")
+        self.run(send,received)
 
     def records(self, tabs, kind, label):
         page = ttk.Frame(tabs, padding=8)

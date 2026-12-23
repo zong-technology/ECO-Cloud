@@ -1,0 +1,13 @@
+# 独立宿主 Caddy，对接仅绑定本机的 standalone 网关。默认只监听环回。
+{
+    admin off
+    auto_https off
+    default_sni {$ECO_TLS_HOST}
+}
+https://{$ECO_TLS_HOST}:{$ECO_TLS_PORT:8443} {
+    bind {$ECO_TLS_BIND:127.0.0.1}
+    tls {$ECO_TLS_CHAIN} {$ECO_TLS_KEY}
+    header X-Content-Type-Options nosniff
+    redir / /eco 302
+    reverse_proxy 127.0.0.1:{$ECO_PORT:8780}
+}
