@@ -165,7 +165,7 @@ namespace DeskBox.CloudV1
             var p=Project();
             if(!Confirm(p+"\n完成 "+row))throw new OperationCanceledException();
             await api.Request("PATCH",Api+"tasks/"+Uri.EscapeDataString(row.Id)+"?project_id="+Uri.EscapeDataString(p.Id),
-                new {expected_revision=row.Revision,data=new {status="done"}},job.Token);
+                new {expected_revision=row.Revision,data=new {title=(string)row.Data["title"],status="done"}},job.Token);
             await LoadRows();
         }
         async Task Send()

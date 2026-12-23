@@ -1,0 +1,10 @@
+test_remote_refused (tests.test_capacity.DiskTests.test_remote_refused) ... ok
+test_same_disk_aggregate_and_separate_inode_floor (tests.test_capacity.DiskTests.test_same_disk_aggregate_and_separate_inode_floor) ... ok
+test_upgrade_snapshot_counted (tests.test_capacity.DiskTests.test_upgrade_snapshot_counted) ... ok
+test_vfs_exhaustion_and_pass (tests.test_capacity.DiskTests.test_vfs_exhaustion_and_pass) ... ok
+test_online_install_prefers_signed_archive (tests.test_server_setup.ServerSetupTests.test_online_install_prefers_signed_archive) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.013s
+
+OK

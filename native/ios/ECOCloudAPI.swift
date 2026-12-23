@@ -56,15 +56,33 @@ final class ECOCloudAPI {
               c.path == "/" || c.path.isEmpty, (1...65535).contains(c.port ?? 443),
               let origin = c.url else { throw ECFailure.problem("请输入完整的 HTTPS 域名或 IP，可含端口") }
         base = origin
+        #if os(Linux)
+        session = Self.linuxSession
+        #else
+        session = Self.makeSession()
+        #endif
+    }
+
+    #if os(Linux)
+    // FoundationNetworking 6.1 的 curl multi 清理回调可能访问已销毁的会话。
+    // 仅 Linux 探针复用无状态连接池，凭据仍逐请求传入。
+    private static let linuxSession = makeSession()
+    #endif
+
+    private static func makeSession() -> URLSession {
         let config = URLSessionConfiguration.ephemeral
+        config.urlCredentialStorage = nil
+        config.httpCookieStorage = nil
         config.httpShouldSetCookies = false
         config.urlCache = nil
         config.timeoutIntervalForRequest = 30
         config.timeoutIntervalForResource = 130
-        session = URLSession(configuration: config, delegate: ECNoRedirect(), delegateQueue: nil)
+        return URLSession(configuration: config, delegate: ECNoRedirect(), delegateQueue: nil)
     }
 
+    #if !os(Linux)
     deinit { session.invalidateAndCancel() }
+    #endif
 
     private func request(_ method: String, _ path: String, query: [String:String] = [:],
                          body: [String:Any]? = nil, key: UUID? = nil) async throws -> Data {
@@ -87,7 +105,10 @@ final class ECOCloudAPI {
         case 200, 201, 204: return data
         case 401: throw ECFailure.problem("凭据无效或已过期，请重新登录")
         case 403: throw ECFailure.problem("账号没有这项权限")
-        case 409: throw ECFailure.problem("记录版本冲突，请刷新后重试")
+        case 409:
+            struct Conflict: Decodable { let code: String }
+            let code = (try? JSONDecoder().decode(Conflict.self, from:data).code) ?? "CONFLICT"
+            throw ECFailure.problem("云端冲突，请刷新核对 · " + code)
         case 429: throw ECFailure.problem("达到限额，请检查预算或稍后重试")
         default: throw ECFailure.problem("操作未确认，请刷新核对。HTTP \(http.statusCode)")
         }
@@ -150,7 +171,7 @@ final class ECOCloudAPI {
         if let project {
             guard !project.isEmpty else { throw ECFailure.problem("项目未选定") }
             _ = try await request("PATCH","deskbox/tasks/"+item.id,query:["project_id":project],
-                                  body:["expected_revision":item.revision,"data":["status":"done"]],key:UUID())
+                                  body:["expected_revision":item.revision,"data":["title":item.label,"status":"done"]],key:UUID())
         } else {
             _ = try await request("PATCH","eco/tasks/"+item.id,
                                   body:["revision":item.revision,"completed":true],key:UUID())
@@ -166,6 +187,9 @@ final class ECOCloudAPI {
         guard let url = parts.url else { throw URLError(.badURL) }
         var request = URLRequest(url:url)
         request.setValue("Bearer "+token,forHTTPHeaderField:"Authorization")
+        #if os(Linux)
+        request.setValue("Upgrade",forHTTPHeaderField:"Connection")
+        #endif
         let ws = session.webSocketTask(with:request)
         ws.maximumMessageSize = 262144
         ws.resume()

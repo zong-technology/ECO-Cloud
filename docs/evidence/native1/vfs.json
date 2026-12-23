@@ -1,0 +1,32 @@
+{
+  "driver": "vfs",
+  "estimated": true,
+  "volumes": [
+    {
+      "paths": [
+        [
+          "Docker 写层",
+          "/home/dockerd/.local/share/docker"
+        ],
+        [
+          "实例和恢复副本",
+          "/opt/eco-cloud"
+        ],
+        [
+          "镜像展开预算",
+          "/home/dockerd/.local/share/docker"
+        ],
+        [
+          "安装暂存",
+          "/tmp"
+        ]
+      ],
+      "free_bytes": 285896704,
+      "required_bytes": 9357544108,
+      "free_inodes": 301613,
+      "required_inodes": 223268,
+      "ok": false
+    }
+  ],
+  "ok": false
+}
