@@ -58,3 +58,10 @@
 - 原阶段 P0 审计、P1 基础、P2 家庭数据、P3 AI、P4 硬件、P5 工程、P6 前端、P7 灾备、P8 回归交付。后续重点依次为一键部署、统一接口后台、多端联动、实测签名发布。以当前断点为准，不从头重跑。
 - 保持根目录中文 README、AGENTS、ARCHITECTURE、CURRENT_STATE、DEVELOPMENT_PLAN、FEATURE_MATRIX、API_REFERENCE、DATABASE_DESIGN、AI_GATEWAY、ECO_DEVICE_PROTOCOL、ESP32_HARDWARE_PROFILE、ESP32_FIRMWARE_GUIDE、DESKBOX_MIGRATION、HOME_NODE、SECURITY、DEPLOYMENT、CLOUD_DEPLOYMENT、FNNAS_DEPLOYMENT、BACKUP、RESTORE、MIGRATION、ROLLBACK、TEST_REPORT、KNOWN_ISSUES、CHANGELOG 及本次三篇 docs。提供源码、可运行入口、配置、测试、脚本和签名包、SHA256、公钥、Git bundle、中文教程，各文件可独立下载。
 - 每阶段底稿记录版本、阶段、实际新增、文件、复用、接口、数据库、实测、失败、未完、实机项、资源、风险、备份恢复、分支与提交、下一步和可运行下载物。标注已实现并测试、已实现未测试、模拟通过、等待硬件或 API、未实现、失败。按最新用户要求精简回复，不给虚假百分比，不以模拟替代真实验收。
+
+## P1-A · 35b2b58 后新增 Windows 和飞牛 NAS 验收范围
+
+1. 在锁定的正式 ECO 与 DeskBox Windows 工程继续开发。保留本机业务、人工入口及原数据。服务器可配置 HTTPS 域名或 IP，登录授权、聊天、记忆、任务、项目、文件同步按产品权限隔离。断网重连不能重发计费请求或不确定的写操作。
+2. DeskBox「资料备份与恢复中心」支持多个授权目录、日期、周期、时段和手动触发。两种任务均支持开始、暂停、继续、停止、进度及失败记录。增量送至飞牛 NAS，保留变更时间、历史版本、断点与完整性证据。双方删除仅影响本端，永不传播删除。
+3. 还原按目录、时间、版本筛选，区分本机缺失、内容修改、相同、NAS 独有。可选单个、多个和整目录，预览下载字节数，支持原位置和新电脑，默认不覆盖不同文件。优先直连 NAS，传输加密，最小权限，Cloud 管授权与任务状态。
+4. 在临时目录与合成数据验证计划窗口、开始暂停继续停止、断开恢复、删后还原、冲突、校验和换机。交付中文 Windows 安装候选、回滚说明和脱敏证据。交叉编译、模拟、Windows 实机及真实飞牛单列。单 Agent 顺序提交，每阶段更新验收。禁止触碰生产、实机或重测 P0 模型。
