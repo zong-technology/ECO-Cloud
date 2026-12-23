@@ -23,7 +23,7 @@ def build(release, output):
     for product in ["ECO","DeskBox"]:
         shutil.copytree(release/"source"/product,output/product)
     eco,desk = output/"ECO",output/"DeskBox"
-    shutil.copytree(release/"sdk/sdk-python/eco_cloud",eco/"eco_cloud")
+    shutil.copytree(HERE.parent/"packages/sdk-python/eco_cloud",eco/"eco_cloud",ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     shutil.copy2(HERE/"windows/eco_cloud_window.py",eco/"eco/cloud_window.py")
     win = eco/"packaging/windows"
     replace(win/"eco_entry.py",'    raise SystemExit(main(open_browser=True))','''    import sys
@@ -55,7 +55,7 @@ Name: "{autoprograms}\\ECO Cloud"; Filename: "{app}\\ECO.exe"; Parameters: "--cl
                 Section("AI 与语音")''')
     personal=eco/"mobile/ECOPhone"
     personal.mkdir(parents=True)
-    for name in ["CloudWorkspace.swift","ECOCloudAPI.swift"]:
+    for name in ["CloudWorkspace.swift","ECOCloudAPI.swift","CloudVoice.swift"]:
         shutil.copy2(HERE/"ios"/name,ios)
         shutil.copy2(HERE/"ios"/name,personal)
     shutil.copy2(HERE/"ios/ECOApp.swift",personal)
@@ -64,6 +64,7 @@ Name: "{autoprograms}\\ECO Cloud"; Filename: "{app}\\ECO.exe"; Parameters: "--cl
     pbx=re.sub(r"BB[0-9A-F]{22},","",pbx)
     pbx=pbx.replace('DeskBoxMobile','ECOPhone').replace('DeskBox Mobile','ECO').replace('com.deskbox.mobile','com.zongtechnology.ecophone')
     pbx=pbx.replace("INFOPLIST_FILE = Info.plist;","").replace("ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;","")
+    pbx=pbx.replace("GENERATE_INFOPLIST_FILE = YES;",'GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_NSMicrophoneUsageDescription = "仅在主动录音后，经确认发送给云端语音服务。";')
     pbx=pbx.replace("Discover and securely sync with your DeskBox workstation.","连接你指定的 ECO Cloud 服务器。")
     if "BB000" in pbx or "DeskBox" in pbx:
         raise ValueError("ECO 独立目标仍引用 DeskBox")

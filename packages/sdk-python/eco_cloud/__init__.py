@@ -89,20 +89,42 @@ class Client:
     def stream_chat(self, text, *, model="local-test", authorized_models=(), share_memory=False,
                     propose_task=False, timeout=60):
         """迭代 delta、done 事件。关闭生成器会断开，不重放已提交的模型请求。"""
+        import asyncio
+        events=self.astream_chat(text,model=model,authorized_models=authorized_models,
+                                 share_memory=share_memory,propose_task=propose_task,timeout=timeout)
+        with asyncio.Runner() as runner:
+            try:
+                while True:
+                    try:
+                        yield runner.run(anext(events))
+                    except StopAsyncIteration:
+                        return
+            finally:
+                runner.run(events.aclose())
+
+    async def astream_chat(self, text, *, model="local-test", authorized_models=(), share_memory=False,
+                           propose_task=False, timeout=60):
+        """让 TLS 握手与帧收发在同一事件循环，避免接收线程和握手线程并发访问 SSLSocket。"""
+        import asyncio
         import json
-        from websockets.sync.client import connect
+        from websockets.asyncio.client import connect
+
+        class Direct(connect):
+            def process_redirect(self, exc):
+                return exc  # 不跟随重定向发送 Bearer
+
         if not self._token:
             raise ValueError("请先登录")
         url = str(self._client.base_url).rstrip("/").replace("http", "ws", 1)
-        with connect(url+"/ws/v1/chat", additional_headers={"Authorization":"Bearer "+self._token},
+        async with Direct(url+"/ws/v1/chat", additional_headers={"Authorization":"Bearer "+self._token},
                      open_timeout=10, close_timeout=3, proxy=None, max_size=256*1024) as socket:
-            if json.loads(socket.recv(timeout=timeout)).get("type") != "ready":
+            if json.loads(await asyncio.wait_for(socket.recv(),timeout)).get("type") != "ready":
                 raise RuntimeError("对话协议握手失败")
-            socket.send(json.dumps({"type":"chat","protocol":"1.0","text":text,"model":model,
+            await socket.send(json.dumps({"type":"chat","protocol":"1.0","text":text,"model":model,
                                      "share_memory":share_memory,"propose_task":propose_task,
                                      "authorized_models":list(authorized_models)}))
             while True:
-                event=json.loads(socket.recv(timeout=timeout))
+                event=json.loads(await asyncio.wait_for(socket.recv(),timeout))
                 if event["type"]=="error":
                     raise APIError(None,event["code"],event["message"],event.get("request_id"))
                 if event["type"] in ("delta","done"):

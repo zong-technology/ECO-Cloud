@@ -46,7 +46,8 @@ final class ECOCloudAPI {
     private struct Receipt: Decodable { let item: ECRecord }
     private struct Packet: Decodable {
         let type: String
-        let text, code, mode, model: String?
+        let text, code, mode, model, state, encoding: String?
+        let sample_rate, frame_bytes, channels: Int?
     }
 
     init(_ address: String) throws {
@@ -120,7 +121,7 @@ final class ECOCloudAPI {
         do {
             let catalog = try await request("GET", "models")
             return try JSONDecoder().decode(Catalog.self, from:catalog).models.filter {
-                $0.enabled && $0.capabilities.contains("text") && $0.capabilities.contains("streaming")
+                $0.enabled
             }
         } catch { try? await logout(); throw error }
     }
@@ -255,6 +256,66 @@ final class ECOCloudAPI {
                     return
                 case "error": throw ECFailure.problem("模型调用未完成 · " + (p.code ?? "ERROR"))
                 default: continue
+                }
+            }
+            throw CancellationError()
+        }
+    }
+
+    func voice(asr: String, text: String, tts: String, approved: Set<String>,
+               read: @escaping @MainActor () throws -> Data?,
+               display: @escaping @MainActor (String) -> Void,
+               play: @escaping @MainActor (Data, Int) async throws -> Void) async throws {
+        let external=Set([asr,text,tts]).subtracting(["local-test"])
+        guard external==approved else { throw ECFailure.problem("请确认本轮所用的所有外部模型") }
+        try await connected("voice") { ws in
+            try await send(ws,["type":"start","protocol":"1.0","model":text,"asr_model":asr,
+                               "tts_model":tts,"authorized_models":Array(external),"sample_rate":16000,
+                               "channels":1,"encoding":"pcm_s16le"])
+            var rate=0, frames=0, expected=0
+            var answer=""
+            while !Task.isCancelled {
+                switch try await ws.receive() {
+                case .data(let block):
+                    guard rate>0, block.count>4, block.count<=4096, block.count%2==0,
+                          block.prefix(4).reduce(0,{($0<<8)|Int($1)})==expected
+                    else { throw ECFailure.problem("播放帧缺失或格式异常") }
+                    expected+=1
+                    try await play(Data(block.dropFirst(4)),rate)
+                case .string(let raw):
+                    let p=try JSONDecoder().decode(Packet.self,from:Data(raw.utf8))
+                    switch p.type {
+                    case "state" where p.state=="LISTENING":
+                        guard frames==0,p.sample_rate==16000,p.frame_bytes==640,p.channels==1,p.model==asr
+                        else { throw ECFailure.problem("录音格式协商失败") }
+                        while let chunk=try await read() {
+                            try Task.checkCancellation()
+                            guard chunk.count==640,frames<1500 else { throw ECFailure.problem("请录制 30 秒以内的语音") }
+                            var seq=UInt32(frames).bigEndian
+                            var packet=withUnsafeBytes(of:&seq) { Data($0) }
+                            packet.append(chunk)
+                            try await ws.send(.data(packet))
+                            frames+=1
+                        }
+                        guard frames>0 else { throw ECFailure.problem("未采集到录音") }
+                        try await send(ws,["type":"stop"])
+                    case "state" where p.state=="SPEAKING":
+                        guard let hz=p.sample_rate,(8000...48000).contains(hz),p.channels==1,
+                              p.encoding=="pcm_s16le",p.model==tts else { throw ECFailure.problem("播放格式协商失败") }
+                        rate=hz
+                    case "transcript": await display("转写 · " + (p.text ?? "") + "\n回答 · ")
+                    case "delta":
+                        answer += p.text ?? ""
+                        await display(p.text ?? "")
+                    case "done":
+                        guard frames>0,expected>0,p.model==text,p.text==answer,
+                              p.mode==(text=="local-test" ? "test":"external")
+                        else { throw ECFailure.problem("语音回执不完整") }
+                        return
+                    case "error": throw ECFailure.problem("语音中断 · " + (p.code ?? "ERROR"))
+                    default: continue
+                    }
+                @unknown default: throw URLError(.cannotDecodeRawData)
                 }
             }
             throw CancellationError()

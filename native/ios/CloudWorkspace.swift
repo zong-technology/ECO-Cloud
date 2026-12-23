@@ -19,6 +19,10 @@ struct CloudWorkspace: View {
     @State private var answer = ""
     @State private var status = "凭据仅用于当前会话"
     @State private var busy = false
+    @State private var showingVoice = false
+    private var chatModels:[ECModel] {
+        models.filter { $0.capabilities.contains("text") && $0.capabilities.contains("streaming") }
+    }
     @State private var prompt = ""
     @State private var confirming = false
     @State private var action: (() -> Void)?
@@ -41,6 +45,9 @@ struct CloudWorkspace: View {
                     }
                     records(api)
                     conversation(api)
+                    Section("语音") {
+                        Button("进入语音对话") { showingVoice=true }
+                    }
                 } else {
                     Section("连接服务器") {
                         TextField("https://域名或 IP",text:$origin).keyboardType(.URL)
@@ -56,7 +63,11 @@ struct CloudWorkspace: View {
         }
         .navigationTitle(engineering ? "工程云端" : "ECO")
         .onAppear { if origin.isEmpty { origin = savedOrigin; resource = sections[0] } }
+        .sheet(isPresented:$showingVoice) {
+            if let api=service { ECCloudVoiceView(api:api,models:models) }
+        }
         .onDisappear {
+            if showingVoice { return }
             job?.cancel()
             if let api = service { service = nil; Task { try? await api.logout() } }
             erase()
@@ -77,7 +88,7 @@ struct CloudWorkspace: View {
                 Picker("工程项目",selection:$project) {
                     Text("请选择").tag("")
                     ForEach(projects) { Text($0.label+" · "+String($0.id.prefix(8))).tag($0.id) }
-                }.onChange(of:project) { _,_ in rows=[]; input=""; refresh(api) }
+                }.pickerStyle(.menu).onChange(of:project) { _,_ in rows=[]; input=""; refresh(api) }
             }
             Button("刷新云端记录") { refresh(api) }
             if resource != .files {
@@ -113,8 +124,8 @@ struct CloudWorkspace: View {
     @ViewBuilder private func conversation(_ api: ECOCloudAPI) -> some View {
         Section("对话 · 仅发送本次输入") {
             Picker("模型",selection:$model) {
-                ForEach(models) { m in Text(m.id+(m.mode=="test" ? " · 测试" : " · 外部")).tag(m.id) }
-            }
+                ForEach(chatModels) { m in Text(m.id+(m.mode=="test" ? " · 测试" : " · 外部")).tag(m.id) }
+            }.pickerStyle(.menu)
             TextField("输入问题",text:$question,axis:.vertical)
             Button("发送") {
                 let selected=model, text=question
@@ -127,7 +138,7 @@ struct CloudWorkspace: View {
                 }
                 if selected=="local-test" { send() }
                 else { confirm("向 \(selected) 发送这条消息，可能计费。",send) }
-            }.disabled(question.isEmpty || !models.contains(where:{$0.id==model}))
+            }.disabled(question.isEmpty || !chatModels.contains(where:{$0.id==model}))
             if !answer.isEmpty { Text(answer).textSelection(.enabled) }
         }
     }

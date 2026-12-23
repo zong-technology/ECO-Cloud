@@ -27,6 +27,20 @@ import FoundationNetworking
                 try await client.chat("fixture",model:"deepseek",allowExternal:true) { result += $0 }
                 guard result=="cloud-stream" else { throw ECFailure.problem("text") }
                 print("PASS Swift WSS")
+                let notes=try await client.list(.memory)
+                guard notes.contains(where:{$0.label=="client interop"}) else {throw ECFailure.problem("memory")}
+                var input=0, output=0, message=""
+                try await client.voice(asr:"local-test",text:"local-test",tts:"local-test",approved:[],
+                    read:{
+                        if input==8 { return nil }
+                        input+=1
+                        return Data(repeating:3,count:640)
+                    },display:{message+=$0},play:{bytes,hz in
+                        guard hz==16000 else { throw ECFailure.problem("rate") }
+                        output+=bytes.count
+                    })
+                guard input==8, output==3840, message.contains("8 帧") else {throw ECFailure.problem("media")}
+                print("PASS Swift memory + voice fixture 8 frames, 3840 bytes")
             } catch { try? await client.logout(); throw error }
             try await client.logout()
         } catch { print("FAIL Swift", (error as? ECFailure)?.errorDescription ?? "", (error as NSError).domain,(error as NSError).code); exit(1) }
