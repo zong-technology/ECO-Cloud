@@ -22,6 +22,10 @@
 python -m unittest -v tests.test_echo_replay tests.test_trial_offline.Bounds.test_padding_cannot_hide_other_text_or_controls
 ```
 
+### d1203d3 签名候选
+
+[签名与独立恢复说明](evidence/echo-replay/RELEASE.md) · [容器和离线验签记录](evidence/echo-replay/docker.log)。本地禁网启动、健康检查、文件哈希及 OCI 摘要 PASS。新版未作新机安装或真实模型验收。
+
 ### 旧版本真实复验快照
 
 **当前为候选，未获生产放行。** 只把实测结论归到实际受测版本和环境。使用真实第三方 API 与 e8e815e 的解析器，未修改产品代码，未重建 Docker。
