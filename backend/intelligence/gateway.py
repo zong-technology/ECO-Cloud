@@ -153,7 +153,7 @@ async def generate(conn, owner, profile, messages, *, capability="text", probe=F
 
 async def chat(conn, owner, body: Chat, emit, *, history=(), probe=False):
     if body.model and body.model.startswith(PREFIX):
-        return await trial_chat(conn,owner,body,emit,history,probe)
+        return await trial_chat(conn,conn.state.principal,body,emit,history,probe)
     reg = registry(conn)
     capability = "reasoning" if body.reasoning else "text"
     primary = reg.choose(capability,body.model,body.authorized_models)

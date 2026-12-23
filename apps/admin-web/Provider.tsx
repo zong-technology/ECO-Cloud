@@ -1,3 +1,4 @@
+import Trial from './Trial';
 import { useState, type FormEvent } from 'react';
 import { KeyRound, Save, Cable, Plus } from 'lucide-react';
 import { explain, mutation, useQuery } from '../src/api';
@@ -79,7 +80,7 @@ export default function Provider({token}:{token:string}){
     try{await mutation('/models/test',token,'POST',{model:id,authorized_models:[id]});setMessage(id+' 文本接口已响应。');}
     catch(e){setMessage(explain(e));}finally{setBusy(false);query.reload();}
   }
-  return <><Panel title="服务器模型配置" action={<button className="primary" onClick={()=>{setEdit('');setMessage('');}}><Plus size={16}/>添加模型</button>}>
+  return <><Trial token={token}/><Panel title="服务器模型配置" action={<button className="primary" onClick={()=>{setEdit('');setMessage('');}}><Plus size={16}/>添加模型</button>}>
     {message&&<p role="status">{message}</p>}
     <Read query={query}>{cfg=><>
       <p className="admin-inline"><KeyRound size={16}/>密钥加密保存在服务器。此处只编辑后台登记的模型。</p>
