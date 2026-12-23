@@ -4,6 +4,7 @@ from pathlib import Path
 import queue
 import ssl
 import threading
+import time
 import tkinter as tk
 from tkinter import ttk, messagebox
 from urllib.parse import urlsplit
@@ -13,11 +14,24 @@ import httpx
 from eco_cloud import Client, APIError
 
 
+class WindowsClient(Client):
+    def request(self, method, path, **kwargs):
+        for attempt in range(3):
+            try:
+                return super().request(method, path, **kwargs)
+            except (httpx.NetworkError, httpx.TimeoutException, APIError) as exc:
+                if method != "GET" or attempt == 2 or (
+                    isinstance(exc, APIError) and exc.status not in (502, 503, 504)
+                ):
+                    raise
+                time.sleep(0.5 * (2 ** attempt))
+
+
 def login(origin, username, password):
     if urlsplit(origin).scheme != "https":
         raise ValueError("需要 HTTPS")
     transport = httpx.HTTPTransport(verify=ssl.create_default_context(), trust_env=False)
-    client = Client(origin, transport=transport, timeout=30)
+    client = WindowsClient(origin, transport=transport, timeout=30)
     try:
         client.login(username, password)
         models = client.request("GET", "/api/v1/models")
@@ -114,7 +128,59 @@ class Window:
             ttk.Button(page, text="发送", command=self.chat).pack(side="right")
             for kind, label in (("tasks","生活任务"),("memory","长期记忆")):
                 self.records(tabs, kind, label)
+            self.engineering(tabs)
         self.run(lambda: login(origin, user, pw), show)
+
+    def engineering(self, tabs):
+        page = ttk.Frame(tabs, padding=8)
+        tabs.add(page, text="DeskBox 授权资料")
+        ttk.Label(page, text="只显示已获授权的云项目。文件仅显示索引。").pack(anchor="w")
+        projects = ttk.Combobox(page, state="readonly")
+        projects.pack(fill="x", pady=8)
+        rows = tk.Listbox(page)
+        rows.pack(fill="both", expand=True)
+        ids = []
+
+        def all_rows(path):
+            results = []
+            while True:
+                data = self.client.request("GET", path, params={"limit":100,"offset":len(results)})
+                results.extend(data["items"])
+                if not data["items"] or len(results) >= data["total"]:
+                    return results
+
+        def show(entries):
+            ids[:] = [r["id"] for r in entries]
+            projects["values"] = [r["data"]["name"]+" · "+r["id"][:8] for r in entries]
+            projects.set("")
+            if entries:
+                projects.current(0)
+            else:
+                self.status.set("暂无授权，请在 DeskBox 中选择项目并授权 ECO")
+
+        base = "/api/v1/eco/deskbox/projects"
+        def load(kind):
+            if self.busy:
+                return
+            rows.delete(0,"end")
+            if not kind:
+                self.run(lambda: all_rows(base), show)
+                return
+            index = projects.current()
+            if index < 0:
+                self.status.set("请先刷新并选择已授权项目")
+                return
+            path = base+"/"+ids[index]+"/"+kind
+            def display(entries):
+                if index == projects.current():
+                    for r in entries:
+                        data = r["data"]
+                        rows.insert("end", data.get("title", data.get("name",""))+"  "+data.get("status",""))
+            self.run(lambda: all_rows(path), display)
+
+        projects.bind("<<ComboboxSelected>>", lambda _: rows.delete(0,"end"))
+        for key,title in [("", "刷新授权项目"), ("tasks","工程任务"), ("files","工程文件索引")]:
+            ttk.Button(page, text=title, command=lambda k=key: load(k)).pack(side="left")
 
     def append(self, text):
         self.transcript.configure(state="normal")

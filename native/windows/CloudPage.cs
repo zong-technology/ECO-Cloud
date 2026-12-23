@@ -84,7 +84,8 @@ namespace DeskBox.CloudV1
             tabs.TabPages.Add(list);tabs.TabPages.Add(chat);
             var actions=Bar();kind.Items.AddRange(new object[]{"任务","事件","文件索引"});kind.SelectedIndex=0;
             actions.Controls.AddRange(new Control[]{kind,Act("刷新",LoadRows),content,Act("新增项目",AddProject),
-                Act("新增任务或事件",AddRow),Act("完成所选任务",Finish)});
+                Act("新增任务或事件",AddRow),Act("完成所选任务",Finish),Act("上传文件",UploadFile),Act("下载所选",DownloadFile),
+                Act("授权 ECO 只读",()=>Grant(true)),Act("撤销 ECO",()=>Grant(false))});
             list.Controls.Add(rows);list.Controls.Add(actions);
             var conversation=Bar();
             conversation.Controls.AddRange(new Control[]{models,question,Act("发送",Send)});
@@ -167,6 +168,36 @@ namespace DeskBox.CloudV1
             await api.Request("PATCH",Api+"tasks/"+Uri.EscapeDataString(row.Id)+"?project_id="+Uri.EscapeDataString(p.Id),
                 new {expected_revision=row.Revision,data=new {title=(string)row.Data["title"],status="done"}},job.Token);
             await LoadRows();
+        }
+        async Task UploadFile()
+        {
+            var p=Project();
+            using(var dlg=new OpenFileDialog()){
+                if(dlg.ShowDialog(this)!=DialogResult.OK || !Confirm(p+"\n上传 "+dlg.SafeFileName))throw new OperationCanceledException();
+                await api.Upload(p.Id,dlg.FileName,job.Token);
+                kind.SelectedIndex=2;
+                await LoadRows();
+            }
+        }
+        async Task DownloadFile()
+        {
+            var row=rows.SelectedItem as Record;
+            if(row==null||kind.SelectedIndex!=2)throw new ArgumentException("请先选择文件索引中的文件");
+            using(var dlg=new SaveFileDialog{FileName=Path.GetFileName((string)row.Data["name"])}){
+                if(dlg.ShowDialog(this)!=DialogResult.OK)throw new OperationCanceledException();
+                if(File.Exists(dlg.FileName))throw new ArgumentException("目标已存在，请选择新名称");
+                await api.Download(Project().Id,row.Id,row.Data,dlg.FileName,job.Token);
+            }
+        }
+        async Task Grant(bool allow)
+        {
+            var p=Project();
+            string path=Api+"bridge/grants/"+Uri.EscapeDataString(p.Id);
+            int revision=0;
+            try { revision=Convert.ToInt32(((Map)(await api.Request("GET",path,null,job.Token))["item"])["revision"]); }
+            catch(WebException e){using(var r=e.Response as HttpWebResponse)if(r==null||r.StatusCode!=HttpStatusCode.NotFound)throw;}
+            if(!Confirm(p+"\n"+(allow?"将 ECO 权限替换为只读项目、任务及文件索引？":"撤销该项目的全部 ECO 权限？")))throw new OperationCanceledException();
+            await api.Request("PUT",path,new {expected_revision=revision,scopes=allow?new[]{"projects.read","tasks.read","files.read"}:new string[0]},job.Token);
         }
         async Task Send()
         {

@@ -116,10 +116,22 @@ class Client:
         if not self._token:
             raise ValueError("请先登录")
         url = str(self._client.base_url).rstrip("/").replace("http", "ws", 1)
-        async with Direct(url+"/ws/v1/chat", additional_headers={"Authorization":"Bearer "+self._token},
-                     open_timeout=10, close_timeout=3, proxy=None, max_size=256*1024) as socket:
-            if json.loads(await asyncio.wait_for(socket.recv(),timeout)).get("type") != "ready":
-                raise RuntimeError("对话协议握手失败")
+        from contextlib import AsyncExitStack
+        from websockets.exceptions import ConnectionClosed
+        async with AsyncExitStack() as stack:
+            for attempt in range(3):
+                try:
+                    socket = await stack.enter_async_context(Direct(url+"/ws/v1/chat", additional_headers={"Authorization":"Bearer "+self._token},
+                     open_timeout=10, close_timeout=3, proxy=None, max_size=256*1024))
+                    if json.loads(await asyncio.wait_for(socket.recv(),timeout)).get("type") != "ready":
+                        raise RuntimeError("对话协议握手失败")
+                    break
+                except (ConnectionClosed, OSError):
+                    await stack.aclose()
+                    if attempt == 2:
+                        raise
+                    await asyncio.sleep(.5 * (2 ** attempt))
+            # Only reconnect before sending. An acknowledged or ambiguous send is never replayed.
             await socket.send(json.dumps({"type":"chat","protocol":"1.0","text":text,"model":model,
                                      "share_memory":share_memory,"propose_task":propose_task,
                                      "authorized_models":list(authorized_models)}))
