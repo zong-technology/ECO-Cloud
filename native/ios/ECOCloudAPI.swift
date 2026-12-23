@@ -178,40 +178,79 @@ final class ECOCloudAPI {
         }
     }
 
-    func chat(_ text: String, model: String, allowExternal: Bool,
-              onText: @escaping @MainActor (String) -> Void) async throws {
-        guard let token, model == "local-test" || allowExternal else { throw ECFailure.problem("需要登录或外发确认") }
-        guard var parts = URLComponents(url:base,resolvingAgainstBaseURL:false) else { throw URLError(.badURL) }
+    private func connected(_ channel: String,
+                           operation: (URLSessionWebSocketTask) async throws -> Void) async throws {
+        guard let token, var parts = URLComponents(url:base,resolvingAgainstBaseURL:false) else {
+            throw ECFailure.problem("请登录")
+        }
         parts.scheme = "wss"
-        parts.path = "/ws/v1/chat"
+        parts.path = "/ws/v1/" + channel
         guard let url = parts.url else { throw URLError(.badURL) }
-        var request = URLRequest(url:url)
+        var request = URLRequest(url:url,timeoutInterval:15)
         request.setValue("Bearer "+token,forHTTPHeaderField:"Authorization")
         #if os(Linux)
         request.setValue("Upgrade",forHTTPHeaderField:"Connection")
         #endif
-        let ws = session.webSocketTask(with:request)
-        ws.maximumMessageSize = 262144
-        ws.resume()
-        let deadline = Task {
-            try await Task.sleep(nanoseconds: 125_000_000_000)
-            ws.cancel(with:.goingAway, reason:nil)
+        for attempt in 0...1 {
+            try Task.checkCancellation()
+            let ws = session.webSocketTask(with:request)
+            ws.maximumMessageSize = 262144
+            ws.resume()
+            let deadline = Task {
+                try await Task.sleep(nanoseconds:125_000_000_000)
+                ws.cancel(with:.goingAway,reason:nil)
+            }
+            defer { deadline.cancel(); ws.cancel(with:.normalClosure,reason:nil) }
+            do {
+                let hello = try await withTaskCancellationHandler(operation: {
+                    let limit = Task {
+                        try await Task.sleep(nanoseconds:12_000_000_000)
+                        ws.cancel(with:.goingAway,reason:nil)
+                    }
+                    defer { limit.cancel() }
+                    return try await ws.receive()
+                },onCancel:{ ws.cancel(with:.goingAway,reason:nil) })
+                guard case .string(let raw) = hello,
+                      try JSONDecoder().decode(Packet.self,from:Data(raw.utf8)).type=="ready"
+                else { throw ECFailure.problem("网关握手不兼容") }
+            } catch {
+                try Task.checkCancellation()
+                let transient: Set<URLError.Code> = [.networkConnectionLost,.cannotConnectToHost,.timedOut,.notConnectedToInternet]
+                let closed = [1001,1012,1013].contains(ws.closeCode.rawValue)
+                guard attempt==0 && (closed || transient.contains((error as? URLError)?.code ?? .unknown))
+                else { throw error }
+                try await Task.sleep(nanoseconds:400_000_000)
+                continue
+            }
+            // ready 之后的请求可能已计费。业务消息不进入重试分支。
+            try Task.checkCancellation()
+            try await withTaskCancellationHandler(operation:{try await operation(ws)},
+                                                 onCancel:{ws.cancel(with:.goingAway,reason:nil)})
+            return
         }
-        defer { deadline.cancel(); ws.cancel(with:.normalClosure,reason:nil) }
-        try await withTaskCancellationHandler(operation: {
-            var sent = false
+    }
+
+    private func send(_ ws: URLSessionWebSocketTask, _ message:[String:Any]) async throws {
+        let encoded=try JSONSerialization.data(withJSONObject:message)
+        try await ws.send(.string(String(decoding:encoded,as:UTF8.self)))
+    }
+
+    func chat(_ text: String, model: String, allowExternal: Bool,
+              onText: @escaping @MainActor (String) -> Void) async throws {
+        guard model=="local-test" || allowExternal else { throw ECFailure.problem("需要外发确认") }
+        try await connected("chat") { ws in
+            try await send(ws,["type":"chat","protocol":"1.0","text":text,"model":model,
+                               "authorized_models":allowExternal ? [model] : []])
+            var output=""
             while !Task.isCancelled {
                 guard case .string(let raw) = try await ws.receive() else { throw URLError(.cannotDecodeRawData) }
                 let p = try JSONDecoder().decode(Packet.self,from:Data(raw.utf8))
                 switch p.type {
-                case "ready" where !sent:
-                    let message: [String:Any] = ["type":"chat","protocol":"1.0","text":text,"model":model,
-                                                  "authorized_models":allowExternal ? [model] : []]
-                    try await ws.send(.string(String(decoding:try JSONSerialization.data(withJSONObject:message),as:UTF8.self)))
-                    sent = true
-                case "delta": await onText(p.text ?? "")
+                case "delta":
+                    output += p.text ?? ""
+                    await onText(p.text ?? "")
                 case "done":
-                    guard sent, p.model == model, p.mode == (model == "local-test" ? "test" : "external")
+                    guard p.text==output, p.model==model, p.mode==(model=="local-test" ? "test":"external")
                     else { throw ECFailure.problem("模型回执不一致") }
                     return
                 case "error": throw ECFailure.problem("模型调用未完成 · " + (p.code ?? "ERROR"))
@@ -219,6 +258,6 @@ final class ECOCloudAPI {
                 }
             }
             throw CancellationError()
-        },onCancel:{ ws.cancel(with:.goingAway,reason:nil) })
+        }
     }
 }

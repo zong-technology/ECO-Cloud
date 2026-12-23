@@ -32,7 +32,12 @@ async def verify(host):
                 print("PASS Python ECO TLS login + WSS + task + memory",flush=True)
                 codes=[]
                 for cmd in ([sys.executable,"-B","tests/native/tk_probe.py",url],["mono",str(lab/"WinProbe.exe"),url],["bwrap","--ro-bind","/","/","--dev","/dev","--ro-bind",str(lab),str(lab),"--ro-bind",str(root/"ca.crt"),"/etc/ssl/certs/ca-certificates.crt","stdbuf","-o0",str(lab/"SwiftProbe"),url]):
+                    if cmd[0]=="bwrap":
+                        link.drop_once=True
                     proc=subprocess.run(cmd,input=password+"\n",capture_output=True,text=True,env=env,timeout=60)
+                    if cmd[0]=="bwrap" and proc.returncode==0:
+                        assert not link.drop_once
+                        print("PASS Swift pre-ready WSS drop + reconnect",flush=True)
                     codes.append(proc.returncode)
                     for line in (proc.stdout+proc.stderr).splitlines():
                         if line.startswith(("PASS","FAIL")): print(line[:145],flush=True)

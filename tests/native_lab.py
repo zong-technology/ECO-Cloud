@@ -100,7 +100,17 @@ async def environment(name, shaped=True, mode="local"):
         sock.bind(("127.0.0.1",0))
         sock.listen(64)
         port=sock.getsockname()[1]
-        server=uvicorn.Server(uvicorn.Config(app,access_log=False,log_level="error",
+        async def fault(scope,receive,send):
+            if scope["type"]=="websocket" and scope["path"]=="/ws/v1/chat" and getattr(link,"drop_once",False):
+                link.drop_once=False
+                await receive()
+                await send({"type":"websocket.accept"})
+                await asyncio.sleep(.08)
+                await send({"type":"websocket.close","code":1001})
+                return
+            await app(scope,receive,send)
+        link=Link(port)
+        server=uvicorn.Server(uvicorn.Config(fault,access_log=False,log_level="error",
             ws="websockets-sansio",ssl_certfile=str(root/"server.crt"),ssl_keyfile=str(root/"server.key")))
         task=asyncio.create_task(server.serve(sockets=[sock]))
         async def stop():
@@ -117,7 +127,6 @@ async def environment(name, shaped=True, mode="local"):
                        capabilities=["text","streaming"],input_usd_per_million=1,output_usd_per_million=2)
                   for m in ("openai","deepseek")]
         app.state.ai_registry=Registry(config.data_dir,Catalog(models=profiles,daily_micro_usd=100000,monthly_micro_usd=100000))
-        link=Link(port)
         if shaped:
             proxy=await stack.enter_async_context(await asyncio.start_server(link.accept,"127.0.0.1",0))
             port=proxy.sockets[0].getsockname()[1]
