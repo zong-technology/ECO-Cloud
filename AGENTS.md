@@ -1,3 +1,8 @@
-# ECO Cloud 开发入口
-先读 CURRENT_STATE.md、ARCHITECTURE.md 和 FEATURE_MATRIX.md。对上游代码遵循 manifests/upstream.json 锁定版本的 ECO 与 DeskBox 仓库指引和通用开发规范。旧库只读。独立模块按上游通用规范分工并行，分别实测，主线做跨边界集成验收。
-所有云操作经显式授权，产品间通过版本化契约联动。测试只使用临时目录、隔离数据库、合成文件与模拟供应商。任何硬件放行须有对应实物资料。
+# ECO Cloud 开发纪律
+
+- 恢复时依次读 [唯一下一步](docs/NEXT.md)、[需求](docs/REQUIREMENTS.md)、[分版本证据](docs/ACCEPTANCE.md)，再核对 Git 状态、CURRENT_STATE.md、ARCHITECTURE.md、FEATURE_MATRIX.md。旧报告是快照，最近用户指示优先。
+- 单 Agent 顺序实施，优先 Astra High / Standard。先复用已有成果，只回归受影响模块和必要集成。每阶段保全提交、脱敏日志和独立下载物，不能删除唯一副本。
+- 遵守 manifests/upstream.json 锁定的 ECO 和 DeskBox 各自指引。原仓库、开发分支、稳定标签和用户数据只读。独立分支开发。产品只经版本化 API 和授权事件协作，禁止跨库。
+- 本轮限额跨会话、工具与实例共享，已用 3 次、84 Token，最多剩 7 次。供应商硬限额前置已取消，其余预算、安全和停机条件见 NEXT.md。任何探测都计数。严禁明文密钥进入代码、聊天、终端输出、日志、Git、客户端、镜像或交付。
+- 默认临时目录、合成数据和隔离服务。禁止擅自付费、购机、部署、改生产 NAS、覆盖数据、刷写、猜测 GPIO、操作工业控制设备或暴露数据库。高影响动作须单独批准。
+- 分列实测、模拟、未测、FAIL、BLOCKED 和版本。未通过全部门槛不得宣布正式上线。当前只允许下一步列明的工作。
