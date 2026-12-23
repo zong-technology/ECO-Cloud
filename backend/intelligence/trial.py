@@ -428,29 +428,81 @@ def transport():
 async def frames(response, stream):
     size = 0
     buffer = b""
+    done = False
     async for chunk in response.aiter_bytes():
         size += len(chunk)
         if size > 262144:
             raise ValueError
+        if done:
+            if chunk.strip(b" \t\r\n"):
+                raise ValueError
+            continue
         buffer += chunk
         if not stream:
             continue
         while b"\n" in buffer:
             raw, buffer = buffer.split(b"\n", 1)
-            line = raw.strip()
+            line = raw.strip(b" \t\r")
             if not line or line.startswith(b":"):
                 continue
             if not line.startswith(b"data:"):
                 raise ValueError
-            value = line[5:].strip()
+            value = line[5:].strip(b" \t")
             if value == b"[DONE]":
-                if buffer.strip():
+                if buffer.strip(b" \t\r\n"):
                     raise ValueError
-                return
+                done = True
+                break
             yield json.loads(value)
-    if stream:
+    if not stream:
+        yield json.loads(buffer)
+    elif not done and not re.fullmatch(rb"data:[ \t]*\[DONE\][ \t]*\r?", buffer):
+        # EOF can terminate the marker line, but never replace the marker.
         raise ValueError
-    yield json.loads(buffer)
+
+
+def _usage_placeholder(choice):
+    """Some usage trailers repeat choice 0. Only an inert delta is safe."""
+    if choice.keys() - {"index", "delta", "finish_reason", "logprobs"}:
+        return False
+    if choice.get("logprobs") is not None or "delta" not in choice:
+        return False
+    delta = choice["delta"]
+    if not isinstance(delta, dict):
+        return False
+    for name, value in delta.items():
+        if name == "role" and value in (None, "", "assistant"):
+            continue
+        if name in ("content", "reasoning_content") and value in (None, ""):
+            continue
+        if name in ("refusal", "tool_calls", "function_call") and value is None:
+            continue
+        return False
+    return True
+
+
+def _record_usage(item, usage):
+    if not isinstance(usage, dict) or any(
+        k in usage for k in ("cost", "charge", "price", "billing", "bill", "fee")
+    ):
+        raise ValueError
+    a, b, total = [
+        usage.get(f) for f in ("prompt_tokens", "completion_tokens", "total_tokens")
+    ]
+    if (
+        any(type(n) != int or n <= 0 for n in (a, b, total))
+        or total != a + b
+        or a > item.input_bound
+        or b > item.output_bound
+    ):
+        fail(502, "TRIAL_USAGE", "用量异常，已停止")
+    details = usage.get("completion_tokens_details")
+    if details is not None and not isinstance(details, dict):
+        raise ValueError
+    reasoning_tokens = (details or {}).get("reasoning_tokens", 0)
+    if type(reasoning_tokens) != int or not 0 <= reasoning_tokens <= b:
+        fail(502, "TRIAL_USAGE", "推理用量异常，已停止")
+    item.input_tokens, item.output_tokens = a, b
 
 
 async def exchange(key, item, started, emit):
@@ -535,66 +587,53 @@ async def exchange(key, item, started, emit):
                 choices = obj["choices"]
                 if not isinstance(choices, list) or len(choices) > 1:
                     raise ValueError
-                if choices:
-                    if finished:
-                        raise ValueError
-                    choice = choices[0]
-                    if choice.get("index", 0) != 0 or choice.get(
-                        "finish_reason"
-                    ) not in (None, "stop"):
-                        raise ValueError
-                    msg = choice["delta" if streaming else "message"]
-                    if (
-                        msg.get("tool_calls")
-                        or msg.get("function_call")
-                        or msg.get("refusal")
-                    ):
-                        raise ValueError
-                    chunk = msg.get("content") or ""
-                    if chunk:
-                        # The fixed echo contract prevents arbitrary upstream content or secrets reaching clients.
-                        answer += chunk
-                        if not "OK".startswith(answer):
-                            fail(502, "TRIAL_CONTENT", "合成指令未返回预期 OK，已停止")
-                        if item.first_ms is None:
-                            item.first_ms = round((time.monotonic() - started) * 1000)
-                        if streaming:
-                            await emit(
-                                {
-                                    "type": "delta",
-                                    "text": chunk,
-                                    "mode": "external",
-                                    "model": PREFIX + item.model,
-                                }
-                            )
-                    finished = choice.get("finish_reason") == "stop"
                 usage = obj.get("usage")
-                if usage is not None:
-                    if (
-                        not finished
-                        or not isinstance(usage, dict)
-                        or any(
-                            k in usage for k in ("cost", "charge", "price", "billing")
-                        )
-                    ):
+                chunk = ""
+                if choices:
+                    choice = choices[0]
+                    if not isinstance(choice, dict):
                         raise ValueError
-                    a, b, total = [
-                        usage.get(f)
-                        for f in ("prompt_tokens", "completion_tokens", "total_tokens")
-                    ]
-                    if (
-                        any(type(n) != int or n <= 0 for n in (a, b, total))
-                        or total != a + b
-                        or a > item.input_bound
-                        or b > item.output_bound
-                    ):
-                        fail(502, "TRIAL_USAGE", "用量异常，已停止")
-                    details = usage.get("completion_tokens_details") or {}
-                    reasoning_tokens = details.get("reasoning_tokens", 0)
-                    if type(reasoning_tokens) != int or not 0 <= reasoning_tokens <= b:
-                        fail(502, "TRIAL_USAGE", "推理用量异常，已停止")
-                    item.input_tokens, item.output_tokens = a, b
+                    index = choice.get("index", 0)
+                    reason = choice.get("finish_reason")
+                    if type(index) is not int or index != 0 or reason not in (None, "stop"):
+                        raise ValueError
+                    if finished:
+                        if not streaming or usage is None or not _usage_placeholder(choice):
+                            raise ValueError
+                    else:
+                        msg = choice["delta" if streaming else "message"]
+                        if not isinstance(msg, dict) or msg.get("role") not in (None, "assistant"):
+                            raise ValueError
+                        if any(msg.get(k) is not None for k in ("tool_calls", "function_call", "refusal")):
+                            raise ValueError
+                        content = msg.get("content")
+                        if content is not None and not isinstance(content, str):
+                            raise ValueError
+                        chunk = content or ""
+                        finished = reason == "stop"
+                if usage is not None:
+                    if not finished:
+                        raise ValueError
+                    _record_usage(item, usage)
                     metered = True
+                if not streaming:
+                    # Only ASCII padding around the exact, case-sensitive echo.
+                    if not re.fullmatch(r"[ \t\r\n]{0,16}OK[ \t\r\n]{0,16}", chunk):
+                        fail(502, "TRIAL_CONTENT", "合成指令未返回预期 OK，已停止")
+                    chunk = "OK"
+                if chunk:
+                    answer += chunk
+                    if not "OK".startswith(answer):
+                        fail(502, "TRIAL_CONTENT", "合成指令未返回预期 OK，已停止")
+                    if item.first_ms is None:
+                        item.first_ms = round((time.monotonic() - started) * 1000)
+                    if streaming:
+                        await emit({
+                            "type": "delta",
+                            "text": chunk,
+                            "mode": "external",
+                            "model": PREFIX + item.model,
+                        })
             if not metered or not finished or answer != "OK":
                 fail(502, "TRIAL_USAGE", "缺少可核实的完整回复与用量，已停止")
             return answer
