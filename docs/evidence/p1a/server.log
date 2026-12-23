@@ -1,0 +1,11 @@
+verified base config and layers 1 runtime paths 9473
+fresh Git app files 81 trial.py sha256:d81757669099f03b624b16b94be9bcb284c111d1ecd7911de0e100704125ab39
+sha256:d481856fc3f0014a98756a628398d230374ba2e98924218679b284b970228bc6
+{"commit": "160d4043a2de3167d987599cab72570e5d1f3ef7", "channel": "candidate", "signature_checked": true}
+Signature Verified Successfully
+签名与压缩包校验通过。正式执行时将在临时目录解包并部署。
+19714a64f1311e06ab5417094cf46896512ae70b5774d6e49d5bc34a64af47e4  ECO-Cloud-Release-v1.0.0-rc.2.tar.gz
+PASS OCI manifest, config, layer, revision, linux/amd64 eco-cloud:1.0.0-rc.2-160d4043a2de {'config': 'sha256:d481856fc3f0014a98756a628398d230374ba2e98924218679b284b970228bc6', 'manifest': 'sha256:ad4d1505c48e566be4ca36537ff458876ad08c553a87e09604cf983216755d98'}
+PASS release 160d4043a2de3167d987599cab72570e5d1f3ef7 1441 files
+PASS archived image app tree 81 files matching Git
+PASS Compose v2.40.3 NAS + LAN overlay, private binding, no database port

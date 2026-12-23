@@ -1,5 +1,7 @@
 # 当前开发状态
 
+**最新 P1-A** 正式 Windows 源码接入、资料备份与恢复、安装包构建和隔离验证见 [验收矩阵](docs/P1A.md)。Windows 与飞牛实机待测。下文为前期快照。
+
 **RC2-native.1 候选，未通过生产验收。** [安装与各端配置](docs/NATIVE_RC2.md) · [实测与阻塞](docs/NATIVE_ACCEPTANCE.md)。保留 health.1 部署记录。应用镜像构建输入相同，新增预检、原生端和现场工具。
 
 
