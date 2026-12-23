@@ -1,0 +1,91 @@
+{
+  "gateway": "ECO Cloud RC2-native.1",
+  "source": "8634ded44e111be9c8368aa83df858295775bca8",
+  "isolated_scope": "token-only one-time continuation, fixed HTTPS provider via environment proxy, whitelist-only discovery",
+  "isolated_trial_sha256": "ad486adec696f3d90b6a185606239950e394bcd6601cea5ba18521b83697f892",
+  "origin": "https://api.ccmax.lol/v1",
+  "began": "2026-12-23T08:10:18.152+00:00",
+  "prior": {
+    "source": "8634ded/direct",
+    "requests": 3,
+    "total_tokens": 84,
+    "input_hold": 84,
+    "output_hold": 84
+  },
+  "prior_fees": null,
+  "prior_token_breakdown": null,
+  "attempts": [
+    {
+      "at": "2026-12-23T08:10:19.438+00:00",
+      "model": "",
+      "kind": "list",
+      "status": "ok",
+      "reserved_micro_cny": null,
+      "fee_usd": null,
+      "fee_cny": null,
+      "diagnostic": "",
+      "input_bound": 0,
+      "output_bound": 0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "http_status": 200,
+      "first_ms": null,
+      "elapsed_ms": 654
+    },
+    {
+      "at": "2026-12-23T08:10:20.203+00:00",
+      "model": "deepseek-v4.1-flash",
+      "kind": "ordinary",
+      "status": "TRIAL_CONTENT",
+      "reserved_micro_cny": null,
+      "fee_usd": null,
+      "fee_cny": null,
+      "diagnostic": "",
+      "input_bound": 2048,
+      "output_bound": 256,
+      "input_tokens": 39,
+      "output_tokens": 20,
+      "http_status": 200,
+      "first_ms": null,
+      "elapsed_ms": 2003
+    }
+  ],
+  "client_checks": [
+    {
+      "kind": "ordinary",
+      "model": "deepseek-v4.1-flash",
+      "http": 502,
+      "ok": false
+    }
+  ],
+  "limits": {
+    "total_requests": 10,
+    "remaining_start": 7,
+    "input": 10000,
+    "output": 3000,
+    "max_tokens": 256,
+    "input_reservation_per_chat": 2048
+  },
+  "models": [
+    "deepseek-v4.1-flash",
+    "glm-5.3-flash"
+  ],
+  "prompt": "Reply OK.",
+  "transport": "localhost Uvicorn HTTPS and WSS / provider HTTPS with certificate checks",
+  "retries": 0,
+  "redirects": false,
+  "login_http": 200,
+  "config_readback": true,
+  "refresh_http": 200,
+  "ledger_status": "halted",
+  "provider_attempts": 2,
+  "total_requests": 5,
+  "remaining_requests": 5,
+  "listed": [
+    "deepseek-v4.1-flash",
+    "glm-5.3-flash"
+  ],
+  "gateway_key_cleared": true,
+  "ended": "2026-12-23T08:10:22.544+00:00",
+  "injection_closed": true
+}
