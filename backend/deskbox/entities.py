@@ -1,8 +1,10 @@
+from typing import Literal
+
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import Field, create_model
+from pydantic import Field, create_model, field_validator
 
 from backend.auth import Principal, current_user
-from backend.common import Input
+from backend.common import Input, publish
 from .models import Delete, Event, Id, Instrument, Item, Page, Project, Removed, Summary, Tag, Task, Validation
 from .service import check_links, operate, summary, write_key
 
@@ -19,6 +21,44 @@ async def projects(request: Request, q: str = Query("", max_length=300), limit: 
 @router.post("/projects", response_model=Item)
 async def new_project(body: Project, request: Request, user: Principal = Who):
     return await operate(request, user, "projects", None, "create", data=body.model_dump(mode="json"), key=write_key(request))
+
+
+class ConfirmBinding(Input):
+    confirmed: Literal[True]
+
+    @field_validator("confirmed", mode="before")
+    @classmethod
+    def explicit_consent(cls, value):
+        if value is not True:
+            raise ValueError("请明确确认同步项目")
+        return value
+
+
+class StartSync(ConfirmBinding):
+    project: Project
+
+
+class BindExisting(ConfirmBinding):
+    target_id: Id
+    expected_revision: int = Field(ge=1, strict=True)
+
+
+class Binding(Item):
+    changed: bool
+
+
+@router.put("/project-bindings/{native_id}", response_model=Binding)
+async def bind_project(native_id: Id, body: StartSync | BindExisting, request: Request, user: Principal = Who):
+    if isinstance(body, StartSync):
+        params = {"data": body.project.model_dump(mode="json")}
+        action = "create"
+    else:
+        params = {"target_id": body.target_id, "expected_revision": body.expected_revision}
+        action = "update"
+    result = await operate(request, user, "projects", None, "bind_project", native_id=native_id, **params)
+    if result["changed"] and hasattr(request.app.state, "listeners"):
+        publish(request, user.id, "deskbox.projects." + action, result["item"]["id"])
+    return result
 
 
 @router.get("/projects/{project_id}/summary", response_model=Summary)

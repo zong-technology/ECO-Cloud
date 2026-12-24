@@ -10,7 +10,7 @@ from .vault import Vault
 from .records import KINDS, Scope, bad, digest, encode, identifier, now, record_data
 
 READS = frozenset({"get", "list", "history", "file_read", "file_stat"})
-WRITES = frozenset({"create", "update", "delete", "file_begin", "file_chunk", "file_abort", "file_finish"})
+WRITES = frozenset({"bind_project", "create", "update", "delete", "file_begin", "file_chunk", "file_abort", "file_finish"})
 QUEUEABLE = frozenset({"create", "update", "delete"})
 
 
@@ -29,6 +29,8 @@ class Store:
         kind = payload.get("kind")
         if kind not in KINDS[domain]:
             raise bad("未登记的记录类型")
+        if op == "bind_project" and (domain != "deskbox" or kind != "projects"):
+            raise bad("仅工程项目可建立本地绑定")
         if op.startswith("file_") and kind != "files":
             raise bad("上传协议仅用于文件类型")
         if kind == "files" and op in {"create", "update"}:
@@ -69,6 +71,9 @@ class Store:
         return result
 
     def _execute(self, tx, scope, domain, op, payload):
+        if op == "bind_project":
+            from .project_binding import bind
+            return bind(scope, payload)
         if op.startswith("file_"):
             try:
                 return self.files.act(domain, scope, op, payload)
@@ -83,6 +88,9 @@ class Store:
         current = None
         item_id = identifier(payload.get("id") or uuid4().hex)
         data = record_data(payload.get("data"))
+        if domain == "deskbox" and scope.kind == "projects" and op == "create" and data.get("native_project_id"):
+            from .project_binding import check_import
+            check_import(scope, data)
         if op == "update":
             current = scope.get(item_id)
             scope.check_revision(current, payload.get("expected_revision"))

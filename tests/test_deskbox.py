@@ -22,7 +22,7 @@ DESK = "/api/v1/deskbox"
 ECO = "/api/v1/eco/deskbox"
 
 
-class DeskBoxIntegration(unittest.TestCase):
+class DeskBoxFixture(unittest.TestCase):
     """合成工程经过真实 FastAPI 路由、身份验证、两个分离的业务库及文件系统。"""
 
     @classmethod
@@ -78,6 +78,8 @@ class DeskBoxIntegration(unittest.TestCase):
         return self.item("POST", DESK + "/files", params={"project_id": pid, "name": name, **query}, content=content,
                          headers={"Content-Type": "application/octet-stream"})
 
+
+class DeskBoxIntegration(DeskBoxFixture):
     def test_project_authentication_idempotency_ownership(self):
         self.assertEqual(self.client.get(DESK + "/projects").status_code, 401)
         body = {"name": "重复提交测试"}

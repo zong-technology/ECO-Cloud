@@ -38,3 +38,24 @@ with Client("https://cloud.example.com") as c:
 ```
 
 程序仅对当前账号操作。工程只读工具使用 `engineering_tool(project_id,"project_summary",confirmed=True)`，需要先向用户展示并取得确认。WebSocket 断线后需重新认证建连，收到部分模型输出的请求不自动重发。
+
+## P0-D1 · DeskBox 项目身份绑定（开发分支，冻结版尚不支持）
+
+用户会话 Bearer，须有 deskbox 范围。新增 `PUT /api/v1/deskbox/project-bindings/{native_id}`，独立于 ECO 授权。native_id 取原生 WorkspaceStore 的稳定 ID。输入二选一。仅本地项目不发请求。不要上传本机根路径、私有笔记或未经确认的字段。
+
+```http
+PUT /api/v1/deskbox/project-bindings/ws_0123456789
+Content-Type: application/json
+
+{"confirmed":true,"project":{"name":"合成项目"}}
+```
+
+新建同步关系时令云端 id 等于 native_id。已有项目须先读取云端详情，明确选中后改用如下请求体。
+
+```json
+{"confirmed":true,"target_id":"已有云端项目ID","expected_revision":3}
+```
+
+200 返回 {item, changed}。item.id 是所有子资源及授权使用的云端标识，item.data.native_project_id 是本机标识。绑定旧记录仅添加关联元数据并写入新修订，原 ID 不变。重发已绑定的相同关系返回当前记录、changed=false，不再加修订。幂等由账户下的绑定关系保证，不依赖随机请求键。显式绑定不改云端业务字段；正常内容更新仍使用 PATCH 和 expected_revision。首次同步时名称按 NFKC、首尾空白和大小写规范化，仅用于阻止误建，不据此自动关联。
+
+401/403 身份或权限，404 本账户下没有目标，409 PROJECT_MATCH_REQUIRED、PROJECT_BINDING_CONFLICT、PROJECT_DATA_CONFLICT 或 REVISION_CONFLICT 需人工选择或重新比对，422 缺少明确确认或输入无效。503 NODE_OFFLINE 未保存；超时须按同一 ID 复核。禁止退回 POST 自动建项。原有 v1 接口和数据表保留。远程模式要求网关和节点都支持 bind_project，旧节点应拒绝未知操作；该操作不在云暂存队列中。客户端持久重放、跨端绑定界面与版本兼容实机验证仍待完成。此接口无解绑、删除或授权扩大能力。
