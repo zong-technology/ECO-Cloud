@@ -1,0 +1,21 @@
+{
+  "daily_micro_usd": 0,
+  "monthly_micro_usd": 0,
+  "models": [
+    {
+      "id": "deepseek-text",
+      "adapter": "deepseek",
+      "provider": "DeepSeek",
+      "model": "replace-with-approved-model",
+      "base_url": "https://api.deepseek.com/v1",
+      "key_env": "ECO_DEEPSEEK_KEY",
+      "enabled": false,
+      "capabilities": ["text", "streaming"],
+      "input_usd_per_million": "1.00",
+      "output_usd_per_million": "2.00",
+      "max_output": 512,
+      "context_bytes": 8192,
+      "timeout": 30
+    }
+  ]
+}

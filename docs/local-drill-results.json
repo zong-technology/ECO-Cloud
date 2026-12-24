@@ -1,0 +1,59 @@
+{
+  "version": "1.0.0-rc.1",
+  "python": "3.12.14",
+  "started": "2026-12-21T06:07:41.759370+00:00",
+  "first_node_start_ms": 690.84,
+  "idle_rss_mib": [
+    64.19,
+    24.97
+  ],
+  "https_status": {
+    "n": 20,
+    "median_ms": 8.593,
+    "p95_ms": 13.991
+  },
+  "wss_node_memory_read": {
+    "n": 20,
+    "median_ms": 14.561,
+    "p95_ms": 23.656
+  },
+  "event_round_trip": {
+    "n": 20,
+    "median_ms": 0.491,
+    "p95_ms": 2.595
+  },
+  "fixture_first_delta_ms": 19.114,
+  "fixture_after_stop_audio_ms": 74.307,
+  "image_post_ms": 39.811,
+  "sampled_peak_rss_mib": [
+    70.52,
+    35.49
+  ],
+  "load_cpu_percent": [
+    59.2,
+    20.8
+  ],
+  "offline_memory_status": "unavailable",
+  "restart_to_sync_ms": 496.76,
+  "sql_query": {
+    "n": 100,
+    "median_ms": 0.004,
+    "p95_ms": 0.005
+  },
+  "backup": {
+    "cloud": {
+      "backup_id": "3d5e24d3-3852-4da5-99bf-387444364605",
+      "backup_size": 114688,
+      "validation_result": "passed",
+      "source_commit": "6436bd79a1e08a0178747100b2106bd4acb2f821"
+    },
+    "home": {
+      "backup_id": "71e34e16-9ed6-464c-bb58-55f286c4a3cf",
+      "backup_size": 492746,
+      "validation_result": "passed",
+      "source_commit": "6436bd79a1e08a0178747100b2106bd4acb2f821"
+    }
+  },
+  "restore": "matched",
+  "attachment_bytes": 378000
+}

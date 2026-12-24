@@ -1,0 +1,740 @@
+{
+  "gateway": "ECO Cloud RC2-native.1",
+  "source": "e8e815e2bf30d4dda34c1c4b9635a5eb82997a6a",
+  "isolated_scope": "token-only one-time continuation, fixed HTTPS provider via environment proxy, carried directory, three authorized retests, unchanged e8e815e response parser, redacted passive observer",
+  "isolated_trial_sha256": "5ba6104ccd86dd67349c7001a2b42f34b026622910312684fcdd98a646b3bd28",
+  "observer_sha256": "50d88a501a3f26cc67ea67c51a68d11508efa7d96af8f5bcbcbb12b9cd77eb2e",
+  "origin": "https://api.ccmax.lol/v1",
+  "began": "2026-12-23T13:14:54.871+00:00",
+  "prior": {
+    "source": "gateway-08.json",
+    "sha256": "f2dca1b2b2a2980d67e6f8ce2284cbd01205a738a779337395a79baf1a19368d",
+    "requests": 8,
+    "total_tokens": 248,
+    "input_hold": 8276,
+    "output_hold": 1108
+  },
+  "prior_fees": null,
+  "prior_token_breakdown": null,
+  "attempts": [
+    {
+      "at": "2026-12-23T13:14:56.013+00:00",
+      "model": "deepseek-v4.1-flash",
+      "kind": "ordinary",
+      "status": "TRIAL_CONTENT",
+      "reserved_micro_cny": null,
+      "fee_usd": null,
+      "fee_cny": null,
+      "diagnostic": "",
+      "input_bound": 512,
+      "output_bound": 128,
+      "input_tokens": 39,
+      "output_tokens": 3,
+      "http_status": 200,
+      "first_ms": null,
+      "elapsed_ms": 1578
+    },
+    {
+      "at": "2026-12-23T13:14:57.696+00:00",
+      "model": "deepseek-v4.1-flash",
+      "kind": "stream",
+      "status": "TRIAL_CONTENT",
+      "reserved_micro_cny": null,
+      "fee_usd": null,
+      "fee_cny": null,
+      "diagnostic": "",
+      "input_bound": 512,
+      "output_bound": 128,
+      "input_tokens": null,
+      "output_tokens": null,
+      "http_status": 200,
+      "first_ms": 1247,
+      "elapsed_ms": 1248
+    }
+  ],
+  "client_checks": [
+    {
+      "kind": "ordinary",
+      "model": "deepseek-v4.1-flash",
+      "http": 502,
+      "ok": false
+    },
+    {
+      "kind": "stream",
+      "model": "deepseek-v4.1-flash",
+      "deltas": 1,
+      "ok": false,
+      "terminal": "error"
+    }
+  ],
+  "limits": {
+    "total_requests": 11,
+    "remaining_start": 3,
+    "input": 10000,
+    "output": 3000,
+    "max_tokens": 128,
+    "input_reservation_per_chat": 512
+  },
+  "models": [
+    "deepseek-v4.1-flash",
+    "glm-5.3-flash"
+  ],
+  "prompt": "Reply OK.",
+  "transport": "localhost Uvicorn HTTPS and WSS / provider HTTPS with certificate checks",
+  "retries": 0,
+  "redirects": false,
+  "login_http": 200,
+  "config_readback": true,
+  "ledger_status": "halted",
+  "provider_attempts": 2,
+  "total_requests": 10,
+  "remaining_requests": 1,
+  "frame_evidence": [
+    {
+      "no": 9,
+      "model": "deepseek-v4.1-flash",
+      "stream": false,
+      "max_tokens": 128,
+      "frames": [
+        {
+          "sequence": 1,
+          "event": "json",
+          "types": {
+            "choices": [
+              {
+                "finish_reason": "string",
+                "index": "integer",
+                "message": {
+                  "content": "string",
+                  "role": "string"
+                }
+              }
+            ],
+            "created": "integer",
+            "id": "string",
+            "model": "string",
+            "object": "string",
+            "usage": {
+              "cached_tokens": "integer",
+              "completion_tokens": "integer",
+              "completion_tokens_details": {
+                "accepted_prediction_tokens": "integer",
+                "audio_tokens": "integer",
+                "cached_tokens": "integer",
+                "reasoning_tokens": "integer",
+                "rejected_prediction_tokens": "integer"
+              },
+              "prompt_cache_hit_tokens": "integer",
+              "prompt_cache_miss_tokens": "integer",
+              "prompt_tokens": "integer",
+              "prompt_tokens_details": {
+                "accepted_prediction_tokens": "integer",
+                "audio_tokens": "integer",
+                "cached_tokens": "integer",
+                "reasoning_tokens": "integer",
+                "rejected_prediction_tokens": "integer"
+              },
+              "total_tokens": "integer",
+              "_redacted_fields": 6
+            }
+          },
+          "model_match": true,
+          "choices_count": 1,
+          "finish": "stop",
+          "content_chars": 3,
+          "cumulative_check": "punctuation_mismatch",
+          "reported_usage": {
+            "prompt_tokens": 39,
+            "completion_tokens": 3,
+            "total_tokens": 42,
+            "reasoning_tokens": 0
+          }
+        }
+      ],
+      "eof": true,
+      "http_status": 200,
+      "content_check": "punctuation_mismatch",
+      "content_chars": 3,
+      "ends_with_newline": false
+    },
+    {
+      "no": 10,
+      "model": "deepseek-v4.1-flash",
+      "stream": true,
+      "max_tokens": 128,
+      "frames": [
+        {
+          "sequence": 1,
+          "event": "data",
+          "types": {
+            "choices": [
+              {
+                "delta": {
+                  "content": "string",
+                  "function_call": "null",
+                  "role": "string"
+                },
+                "finish_reason": "null",
+                "index": "integer",
+                "logprobs": "null"
+              }
+            ],
+            "created": "integer",
+            "id": "string",
+            "model": "string",
+            "object": "string",
+            "usage": "null"
+          },
+          "model_match": true,
+          "choices_count": 1,
+          "finish": "null",
+          "content_chars": 0,
+          "cumulative_check": "empty"
+        },
+        {
+          "sequence": 2,
+          "event": "data",
+          "types": {
+            "choices": [
+              {
+                "delta": {
+                  "content": "string",
+                  "function_call": "null",
+                  "reasoning_content": "string"
+                },
+                "finish_reason": "null",
+                "index": "integer",
+                "logprobs": "null"
+              }
+            ],
+            "created": "integer",
+            "id": "string",
+            "model": "string",
+            "object": "string",
+            "usage": "null"
+          },
+          "model_match": true,
+          "choices_count": 1,
+          "finish": "null",
+          "content_chars": 0,
+          "cumulative_check": "empty",
+          "reasoning_present": true
+        },
+        {
+          "sequence": 3,
+          "event": "data",
+          "types": {
+            "choices": [
+              {
+                "delta": {
+                  "content": "string",
+                  "function_call": "null",
+                  "reasoning_content": "string"
+                },
+                "finish_reason": "null",
+                "index": "integer",
+                "logprobs": "null"
+              }
+            ],
+            "created": "integer",
+            "id": "string",
+            "model": "string",
+            "object": "string",
+            "usage": "null"
+          },
+          "model_match": true,
+          "choices_count": 1,
+          "finish": "null",
+          "content_chars": 0,
+          "cumulative_check": "empty",
+          "reasoning_present": true
+        },
+        {
+          "sequence": 4,
+          "event": "data",
+          "types": {
+            "choices": [
+              {
+                "delta": {
+                  "content": "string",
+                  "function_call": "null",
+                  "reasoning_content": "string"
+                },
+                "finish_reason": "null",
+                "index": "integer",
+                "logprobs": "null"
+              }
+            ],
+            "created": "integer",
+            "id": "string",
+            "model": "string",
+            "object": "string",
+            "usage": "null"
+          },
+          "model_match": true,
+          "choices_count": 1,
+          "finish": "null",
+          "content_chars": 0,
+          "cumulative_check": "empty",
+          "reasoning_present": true
+        },
+        {
+          "sequence": 5,
+          "event": "data",
+          "types": {
+            "choices": [
+              {
+                "delta": {
+                  "content": "string",
+                  "function_call": "null",
+                  "reasoning_content": "string"
+                },
+                "finish_reason": "null",
+                "index": "integer",
+                "logprobs": "null"
+              }
+            ],
+            "created": "integer",
+            "id": "string",
+            "model": "string",
+            "object": "string",
+            "usage": "null"
+          },
+          "model_match": true,
+          "choices_count": 1,
+          "finish": "null",
+          "content_chars": 0,
+          "cumulative_check": "empty",
+          "reasoning_present": true
+        },
+        {
+          "sequence": 6,
+          "event": "data",
+          "types": {
+            "choices": [
+              {
+                "delta": {
+                  "content": "string",
+                  "function_call": "null",
+                  "reasoning_content": "string"
+                },
+                "finish_reason": "null",
+                "index": "integer",
+                "logprobs": "null"
+              }
+            ],
+            "created": "integer",
+            "id": "string",
+            "model": "string",
+            "object": "string",
+            "usage": "null"
+          },
+          "model_match": true,
+          "choices_count": 1,
+          "finish": "null",
+          "content_chars": 0,
+          "cumulative_check": "empty",
+          "reasoning_present": true
+        },
+        {
+          "sequence": 7,
+          "event": "data",
+          "types": {
+            "choices": [
+              {
+                "delta": {
+                  "content": "string",
+                  "function_call": "null",
+                  "reasoning_content": "string"
+                },
+                "finish_reason": "null",
+                "index": "integer",
+                "logprobs": "null"
+              }
+            ],
+            "created": "integer",
+            "id": "string",
+            "model": "string",
+            "object": "string",
+            "usage": "null"
+          },
+          "model_match": true,
+          "choices_count": 1,
+          "finish": "null",
+          "content_chars": 0,
+          "cumulative_check": "empty",
+          "reasoning_present": true
+        },
+        {
+          "sequence": 8,
+          "event": "data",
+          "types": {
+            "choices": [
+              {
+                "delta": {
+                  "content": "string",
+                  "function_call": "null",
+                  "reasoning_content": "string"
+                },
+                "finish_reason": "null",
+                "index": "integer",
+                "logprobs": "null"
+              }
+            ],
+            "created": "integer",
+            "id": "string",
+            "model": "string",
+            "object": "string",
+            "usage": "null"
+          },
+          "model_match": true,
+          "choices_count": 1,
+          "finish": "null",
+          "content_chars": 0,
+          "cumulative_check": "empty",
+          "reasoning_present": true
+        },
+        {
+          "sequence": 9,
+          "event": "data",
+          "types": {
+            "choices": [
+              {
+                "delta": {
+                  "content": "string",
+                  "function_call": "null",
+                  "reasoning_content": "string"
+                },
+                "finish_reason": "null",
+                "index": "integer",
+                "logprobs": "null"
+              }
+            ],
+            "created": "integer",
+            "id": "string",
+            "model": "string",
+            "object": "string",
+            "usage": "null"
+          },
+          "model_match": true,
+          "choices_count": 1,
+          "finish": "null",
+          "content_chars": 0,
+          "cumulative_check": "empty",
+          "reasoning_present": true
+        },
+        {
+          "sequence": 10,
+          "event": "data",
+          "types": {
+            "choices": [
+              {
+                "delta": {
+                  "content": "string",
+                  "function_call": "null",
+                  "reasoning_content": "string"
+                },
+                "finish_reason": "null",
+                "index": "integer",
+                "logprobs": "null"
+              }
+            ],
+            "created": "integer",
+            "id": "string",
+            "model": "string",
+            "object": "string",
+            "usage": "null"
+          },
+          "model_match": true,
+          "choices_count": 1,
+          "finish": "null",
+          "content_chars": 0,
+          "cumulative_check": "empty",
+          "reasoning_present": true
+        },
+        {
+          "sequence": 11,
+          "event": "data",
+          "types": {
+            "choices": [
+              {
+                "delta": {
+                  "content": "string",
+                  "function_call": "null",
+                  "reasoning_content": "string"
+                },
+                "finish_reason": "null",
+                "index": "integer",
+                "logprobs": "null"
+              }
+            ],
+            "created": "integer",
+            "id": "string",
+            "model": "string",
+            "object": "string",
+            "usage": "null"
+          },
+          "model_match": true,
+          "choices_count": 1,
+          "finish": "null",
+          "content_chars": 0,
+          "cumulative_check": "empty",
+          "reasoning_present": true
+        },
+        {
+          "sequence": 12,
+          "event": "data",
+          "types": {
+            "choices": [
+              {
+                "delta": {
+                  "content": "string",
+                  "function_call": "null",
+                  "reasoning_content": "string"
+                },
+                "finish_reason": "null",
+                "index": "integer",
+                "logprobs": "null"
+              }
+            ],
+            "created": "integer",
+            "id": "string",
+            "model": "string",
+            "object": "string",
+            "usage": "null"
+          },
+          "model_match": true,
+          "choices_count": 1,
+          "finish": "null",
+          "content_chars": 0,
+          "cumulative_check": "empty",
+          "reasoning_present": true
+        },
+        {
+          "sequence": 13,
+          "event": "data",
+          "types": {
+            "choices": [
+              {
+                "delta": {
+                  "content": "string",
+                  "function_call": "null",
+                  "reasoning_content": "string"
+                },
+                "finish_reason": "null",
+                "index": "integer",
+                "logprobs": "null"
+              }
+            ],
+            "created": "integer",
+            "id": "string",
+            "model": "string",
+            "object": "string",
+            "usage": "null"
+          },
+          "model_match": true,
+          "choices_count": 1,
+          "finish": "null",
+          "content_chars": 0,
+          "cumulative_check": "empty",
+          "reasoning_present": true
+        },
+        {
+          "sequence": 14,
+          "event": "data",
+          "types": {
+            "choices": [
+              {
+                "delta": {
+                  "content": "string",
+                  "function_call": "null",
+                  "reasoning_content": "string"
+                },
+                "finish_reason": "null",
+                "index": "integer",
+                "logprobs": "null"
+              }
+            ],
+            "created": "integer",
+            "id": "string",
+            "model": "string",
+            "object": "string",
+            "usage": "null"
+          },
+          "model_match": true,
+          "choices_count": 1,
+          "finish": "null",
+          "content_chars": 0,
+          "cumulative_check": "empty",
+          "reasoning_present": true
+        },
+        {
+          "sequence": 15,
+          "event": "data",
+          "types": {
+            "choices": [
+              {
+                "delta": {
+                  "content": "string",
+                  "function_call": "null",
+                  "reasoning_content": "string"
+                },
+                "finish_reason": "null",
+                "index": "integer",
+                "logprobs": "null"
+              }
+            ],
+            "created": "integer",
+            "id": "string",
+            "model": "string",
+            "object": "string",
+            "usage": "null"
+          },
+          "model_match": true,
+          "choices_count": 1,
+          "finish": "null",
+          "content_chars": 0,
+          "cumulative_check": "empty",
+          "reasoning_present": true
+        },
+        {
+          "sequence": 16,
+          "event": "data",
+          "types": {
+            "choices": [
+              {
+                "delta": {
+                  "content": "string",
+                  "function_call": "null",
+                  "reasoning_content": "string"
+                },
+                "finish_reason": "null",
+                "index": "integer",
+                "logprobs": "null"
+              }
+            ],
+            "created": "integer",
+            "id": "string",
+            "model": "string",
+            "object": "string",
+            "usage": "null"
+          },
+          "model_match": true,
+          "choices_count": 1,
+          "finish": "null",
+          "content_chars": 0,
+          "cumulative_check": "empty",
+          "reasoning_present": true
+        },
+        {
+          "sequence": 17,
+          "event": "data",
+          "types": {
+            "choices": [
+              {
+                "delta": {
+                  "content": "string"
+                },
+                "finish_reason": "null",
+                "index": "integer"
+              }
+            ],
+            "created": "integer",
+            "id": "string",
+            "model": "string",
+            "object": "string"
+          },
+          "model_match": true,
+          "choices_count": 1,
+          "finish": "null",
+          "content_chars": 2,
+          "cumulative_check": "exact_OK"
+        },
+        {
+          "sequence": 18,
+          "event": "data",
+          "types": {
+            "choices": [
+              {
+                "delta": {
+                  "function_call": "null"
+                },
+                "finish_reason": "null",
+                "index": "integer",
+                "logprobs": "null"
+              }
+            ],
+            "created": "integer",
+            "id": "string",
+            "model": "string",
+            "object": "string",
+            "usage": "null"
+          },
+          "model_match": true,
+          "choices_count": 1,
+          "finish": "null"
+        },
+        {
+          "sequence": 19,
+          "event": "data",
+          "types": {
+            "choices": [
+              {
+                "delta": {
+                  "content": "string"
+                },
+                "finish_reason": "null",
+                "index": "integer"
+              }
+            ],
+            "created": "integer",
+            "id": "string",
+            "model": "string",
+            "object": "string"
+          },
+          "model_match": true,
+          "choices_count": 1,
+          "finish": "null",
+          "content_chars": 1,
+          "cumulative_check": "punctuation_mismatch"
+        },
+        {
+          "sequence": 20,
+          "event": "data",
+          "types": {
+            "choices": [
+              {
+                "delta": {
+                  "function_call": "null"
+                },
+                "finish_reason": "null",
+                "index": "integer",
+                "logprobs": "null"
+              }
+            ],
+            "created": "integer",
+            "id": "string",
+            "model": "string",
+            "object": "string",
+            "usage": "null"
+          },
+          "model_match": true,
+          "choices_count": 1,
+          "finish": "null"
+        }
+      ],
+      "eof": false,
+      "http_status": 200,
+      "content_check": "punctuation_mismatch",
+      "content_chars": 3,
+      "ends_with_newline": true
+    }
+  ],
+  "listed": [
+    "deepseek-v4.1-flash",
+    "glm-5.3-flash"
+  ],
+  "gateway_key_cleared": true,
+  "ended": "2026-12-23T13:14:59.226+00:00",
+  "injection_closed": true
+}

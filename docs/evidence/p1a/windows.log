@@ -1,0 +1,4 @@
+PASS DeskBox login WSS local-test, project grant, task, 145000-byte upload + verified download
+PASS ECO grants visibility + revoke denial, memory, WSS before-ready disconnect & recovery, external calls 0
+Compilation succeeded - 17 warning(s)
+PASS DeskBox WinExe C#5 net48 241 files

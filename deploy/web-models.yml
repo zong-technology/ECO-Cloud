@@ -1,0 +1,15 @@
+services:
+  api:
+    environment:
+      ECO_WEB_MODELS: /run/eco-web
+      ECO_WEB_MODELS_KEY: /run/eco-model-key
+    volumes:
+      - type: bind
+        source: ${ECO_SECRETS_DIR:?}/web
+        target: /run/eco-web
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${ECO_SECRETS_DIR:?}/model_key
+        target: /run/eco-model-key
+        read_only: true
+        bind: {create_host_path: false}

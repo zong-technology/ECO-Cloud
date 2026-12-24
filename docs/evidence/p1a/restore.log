@@ -1,0 +1,15 @@
+PASS two synthetic roots committed
+PASS local delete followed by backup did not delete NAS version
+PASS path, version, difference and byte preview
+PASS as-of filter
+PASS in-place missing file restored, modified file skipped
+PASS single selected historical version as side copy
+PASS unmapped folders require destination
+PASS new PC batch across roots, whole-file checks
+目标已存在，已跳过 · A.bin
+PASS folder selection and late collision protected
+PASS NAS-side removal did not change local file
+失败 · A.bin · InvalidDataException
+PASS corrupt content rejected, failure recorded, no partial publish
+Compilation succeeded - 17 warning(s)
+PASS DeskBox WinExe C#5 net48 245 files

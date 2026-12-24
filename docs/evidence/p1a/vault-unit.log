@@ -1,0 +1,9 @@
+test_bad_hash_and_partial_never_published (tests.test_vault.VaultTest.test_bad_hash_and_partial_never_published) ... ok
+test_empty_and_restart (tests.test_vault.VaultTest.test_empty_and_restart) ... ok
+test_scope_owner_paths_and_deletion_denied (tests.test_vault.VaultTest.test_scope_owner_paths_and_deletion_denied) ... ok
+test_stale_writer_cannot_overwrite_or_forge (tests.test_vault.VaultTest.test_stale_writer_cannot_overwrite_or_forge) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.053s
+
+OK

@@ -1,0 +1,42 @@
+test_deepseek_ordinary_ascii_padding (tests.test_trial_offline.Gateway.test_deepseek_ordinary_ascii_padding) ... FAIL
+test_deepseek_stream_complete_marker_at_eof (tests.test_trial_offline.Gateway.test_deepseek_stream_complete_marker_at_eof) ... FAIL
+test_glm_stream_usage_choice_after_stop (tests.test_trial_offline.Gateway.test_glm_stream_usage_choice_after_stop) ... FAIL
+
+======================================================================
+FAIL: test_deepseek_ordinary_ascii_padding (tests.test_trial_offline.Gateway.test_deepseek_ordinary_ascii_padding)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tests/test_trial_offline.py", line 134, in test_deepseek_ordinary_ascii_padding
+    self.assertEqual(reply.status_code, 200, reply.json().get("code"))
+AssertionError: 502 != 200 : TRIAL_CONTENT
+
+======================================================================
+FAIL: test_deepseek_stream_complete_marker_at_eof (tests.test_trial_offline.Gateway.test_deepseek_stream_complete_marker_at_eof)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tests/test_trial_offline.py", line 141, in test_deepseek_stream_complete_marker_at_eof
+    self.check_stream((39, 16))
+  File "tests/test_trial_offline.py", line 126, in check_stream
+    self.assertEqual(event["type"], "done", event.get("code"))
+AssertionError: 'error' != 'done'
+- error
++ done
+ : TRIAL_INVALID
+
+======================================================================
+FAIL: test_glm_stream_usage_choice_after_stop (tests.test_trial_offline.Gateway.test_glm_stream_usage_choice_after_stop)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tests/test_trial_offline.py", line 146, in test_glm_stream_usage_choice_after_stop
+    self.check_stream((22, 3))
+  File "tests/test_trial_offline.py", line 126, in check_stream
+    self.assertEqual(event["type"], "done", event.get("code"))
+AssertionError: 'error' != 'done'
+- error
++ done
+ : TRIAL_INVALID
+
+----------------------------------------------------------------------
+Ran 3 tests in 2.241s
+
+FAILED (failures=3)

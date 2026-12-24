@@ -1,0 +1,19 @@
+src/Ai/DocumentSkills.cs(64,79): warning CS0219: The variable `errors' is assigned but its value is never used
+src/Ai/NlQuery.cs(53,17): warning CS0219: The variable `words' is assigned but its value is never used
+src/Core/Weather.cs(127,18): warning CS0219: The variable `hasCoords' is assigned but its value is never used
+src/Native/Win32.cs(187,20): warning CS0219: The variable `prev' is assigned but its value is never used
+src/UI/IconBoard.cs(719,22): warning CS0219: The variable `shift' is assigned but its value is never used
+src/UI/SettingsForm.cs(48,17): warning CS0219: The variable `y' is assigned but its value is never used
+src/Program.cs(14,30): warning CS0414: The private field `DeskBox.Program._mutex' is assigned but its value is never used
+src/UI/IconBoard.cs(30,23): warning CS0414: The private field `DeskBox.UI.IconBoard._lastMouse' is assigned but its value is never used
+src/UI/PreviewPanel.cs(15,32): warning CS0414: The private field `DeskBox.UI.PreviewPanel._store' is assigned but its value is never used
+src/UI/PreviewPanel.cs(16,21): warning CS0414: The private field `DeskBox.UI.PreviewPanel._scroll' is assigned but its value is never used
+src/UI/PreviewPanel.cs(17,21): warning CS0169: The private field `DeskBox.UI.PreviewPanel._contentH' is never used
+src/UI/ValidationCenterForm.Records.cs(24,42): warning CS0414: The private field `DeskBox.UI.ValidationCenterForm.Severity' is assigned but its value is never used
+src/UI/Views/AiViews.cs(16,32): warning CS0414: The private field `DeskBox.UI.Views.AiView._store' is assigned but its value is never used
+src/UI/Views/AiViews.cs(19,82): warning CS0169: The private field `DeskBox.UI.Views.AiView._btnRemote' is never used
+src/UI/Views/ViewHost.cs(62,32): warning CS0414: The private field `DeskBox.UI.Views.ViewHost._store' is assigned but its value is never used
+src/UI/WidgetsPanel.cs(288,24): warning CS0414: The private field `DeskBox.WidgetsPanel._desktopPath' is assigned but its value is never used
+warning CS1702: Assuming assembly reference `System.IO.Compression, Version=4.2.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089' matches assembly `System.IO.Compression, Version=4.2.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089'. You may need to supply runtime policy
+Compilation succeeded - 17 warning(s)
+PASS DeskBox WinExe C#5 net48 241 files

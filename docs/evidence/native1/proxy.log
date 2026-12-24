@@ -1,0 +1,5 @@
+2.6.2
+PASS WSS test 分片 2 首段 ms 59.1 总 ms 59.2
+PASS Caddy localhost HTTPS login + authorized WSS + logout
+PASS WSS test 分片 2 首段 ms 55.6 总 ms 55.8
+PASS Caddy 127.0.0.1 HTTPS login + authorized WSS + logout

@@ -1,0 +1,75 @@
+{
+  "gateway": "ECO Cloud RC2-native.1",
+  "source": "8634ded44e111be9c8368aa83df858295775bca8",
+  "isolated_scope": "token-only one-time continuation, fixed HTTPS provider via environment proxy, carried directory, only three pending cases, strict match with final usage",
+  "isolated_trial_sha256": "9d84918948da444af4ea153475643f161bfd12b1733d51b00ba4727535cbb428",
+  "origin": "https://api.ccmax.lol/v1",
+  "began": "2026-12-23T08:13:07.834+00:00",
+  "prior": {
+    "source": "gateway-05.json",
+    "sha256": "179a0ba874bd80516411b96b3197d3109cb848662a4694556ad4ecbaffcec3d6",
+    "requests": 5,
+    "total_tokens": 143,
+    "input_hold": 2132,
+    "output_hold": 340
+  },
+  "prior_fees": null,
+  "prior_token_breakdown": null,
+  "attempts": [
+    {
+      "at": "2026-12-23T08:13:09.184+00:00",
+      "model": "deepseek-v4.1-flash",
+      "kind": "stream",
+      "status": "TRIAL_INVALID",
+      "reserved_micro_cny": null,
+      "fee_usd": null,
+      "fee_cny": null,
+      "diagnostic": "ValueError",
+      "input_bound": 2048,
+      "output_bound": 256,
+      "input_tokens": 39,
+      "output_tokens": 16,
+      "http_status": 200,
+      "first_ms": 1456,
+      "elapsed_ms": 1608
+    }
+  ],
+  "client_checks": [
+    {
+      "kind": "stream",
+      "model": "deepseek-v4.1-flash",
+      "deltas": 1,
+      "ok": false,
+      "terminal": "error"
+    }
+  ],
+  "limits": {
+    "total_requests": 10,
+    "remaining_start": 5,
+    "input": 10000,
+    "output": 3000,
+    "max_tokens": 256,
+    "input_reservation_per_chat": 2048
+  },
+  "models": [
+    "deepseek-v4.1-flash",
+    "glm-5.3-flash"
+  ],
+  "prompt": "Reply OK.",
+  "transport": "localhost Uvicorn HTTPS and WSS / provider HTTPS with certificate checks",
+  "retries": 0,
+  "redirects": false,
+  "login_http": 200,
+  "config_readback": true,
+  "ledger_status": "halted",
+  "provider_attempts": 1,
+  "total_requests": 6,
+  "remaining_requests": 4,
+  "listed": [
+    "deepseek-v4.1-flash",
+    "glm-5.3-flash"
+  ],
+  "gateway_key_cleared": true,
+  "ended": "2026-12-23T08:13:11.081+00:00",
+  "injection_closed": true
+}

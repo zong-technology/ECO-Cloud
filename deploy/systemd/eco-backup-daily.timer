@@ -1,0 +1,9 @@
+[Unit]
+Description=ECO Cloud daily backup
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=30m
+Unit=eco-backup@daily.service
+[Install]
+WantedBy=timers.target

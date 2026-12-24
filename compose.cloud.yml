@@ -1,0 +1,32 @@
+services:
+  api:
+    extends: {file: ./deploy/app.yml, service: api}
+    environment: {ECO_STORAGE_MODE: "${ECO_CLOUD_STORAGE_MODE:-remote}"}
+    ports: ["127.0.0.1:${ECO_PORT:-8780}:8780"]
+  proxy:
+    image: caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    ports:
+      - "${ECO_HTTP_PORT:-80}:80"
+      - "${ECO_HTTPS_PORT:-443}:443"
+    environment:
+      ECO_DOMAIN: ${ECO_DOMAIN:?set ECO_DOMAIN}
+      DESKBOX_DOMAIN: ${DESKBOX_DOMAIN:?set DESKBOX_DOMAIN}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:?set ADMIN_DOMAIN}
+      API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN}
+      DEVICE_DOMAIN: ${DEVICE_DOMAIN:?set DEVICE_DOMAIN}
+      TLS_EMAIL: ${TLS_EMAIL:?set TLS_EMAIL}
+    volumes:
+      - ${ECO_CADDY_CONFIG:-./deploy/proxy/Caddyfile}:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    mem_limit: 96m
+    pids_limit: 64
+    depends_on:
+      api: {condition: service_healthy}
+secrets:
+  queue_key: {file: "${ECO_SECRETS_DIR:?set ECO_SECRETS_DIR}/queue_key"}
+volumes:
+  caddy_data: {}
+  caddy_config: {}

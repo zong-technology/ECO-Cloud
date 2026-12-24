@@ -1,0 +1,5 @@
+Compilation succeeded - 17 warning(s)
+PASS DeskBox WinExe C#5 net48 248 files
+PASS NSIS payload extraction and byte comparison, DeskBox.exe and tools
+6d506c5efc9b6a2f72d10c0c4888736af3f422a1e882448fa641bfcc733bcc2e  DeskBox-P1A-Auto-win-x64-Setup.exe
+4746b0c9e5d4eb13c012d47cdb5f674c0239cbfe975da84eabb445e0bee977b0  payload/DeskBox.exe

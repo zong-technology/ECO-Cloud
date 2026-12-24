@@ -1,0 +1,16 @@
+PASS persisted schedule, overnight, period and exclusive end
+PASS outside window paused
+{"at":"2026-12-23T15:19:50.756609+00:00","category":"ConnectionClosedOK","event":"node.disconnected"}
+连接中断，正在恢复
+连接中断，正在恢复
+PASS in-flight pause keeps verified offset
+PASS resume then stop
+PASS new job resumes persisted chunks, sent 1018920
+PASS only changed file uploaded
+PASS NAS direct HTTPS two unchanged files transfer zero
+PASS lost ACK after durable chunk, outbound WSS reconnect, Cloud task state
+PASS durable paused job before process exit
+PASS paused after process restart
+PASS resumed saved job, remaining bytes 786496
+Compilation succeeded - 17 warning(s)
+PASS DeskBox WinExe C#5 net48 243 files

@@ -1,0 +1,14 @@
+verified base config and layers 21 runtime paths 9473
+fresh Git app files 77 trial.py sha256:d81757669099f03b624b16b94be9bcb284c111d1ecd7911de0e100704125ab39
+sha256:fe5a7924cb6131ed851cc06c8191210a73b0366198c0f30cb41ad9731cbc7f1a
+sha256:fe5a7924cb6131ed851cc06c8191210a73b0366198c0f30cb41ad9731cbc7f1a 266640200 1000:1000 /app [python /app/deploy/entrypoint.py] [api]
+Git file hash comparison PASS 77
+isolated health 200 ok
+packaged trial helper PASS
+c0a4e0ac656f6b9884c0ec525adbc65f5cdf84e30daf03619c579f8b97daffee  ECO-Cloud-Release-v1.0.0-rc.2.tar.gz
+Signature Verified Successfully
+签名与压缩包校验通过。正式执行时将在临时目录解包并部署。
+{"commit": "d1203d3c6b20ec4ea2b52495229d0c0b724ce82d", "channel": "candidate", "signature_checked": true}
+PASS OCI manifest, config, layer, revision, linux/amd64 eco-cloud:1.0.0-rc.2-d1203d3c6b20 {'config': 'sha256:fe5a7924cb6131ed851cc06c8191210a73b0366198c0f30cb41ad9731cbc7f1a', 'manifest': 'sha256:5e692969584e4a128da50fe4c30d3410bcc2534140af1d79a473504f0f5beece'}
+PASS release d1203d3c6b20ec4ea2b52495229d0c0b724ce82d 1389 files
+9f0079099327719ce4ea8c45198bc6cd1f087862eddd6a893883f85da3b73db5  -

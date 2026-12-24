@@ -1,0 +1,6 @@
+test_profiles_and_local_secrets (tests.test_device_identity.Provision.test_profiles_and_local_secrets) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.199s
+
+OK

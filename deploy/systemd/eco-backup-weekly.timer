@@ -1,0 +1,9 @@
+[Unit]
+Description=ECO Cloud weekly backup
+[Timer]
+OnCalendar=weekly
+Persistent=true
+RandomizedDelaySec=30m
+Unit=eco-backup@weekly.service
+[Install]
+WantedBy=timers.target

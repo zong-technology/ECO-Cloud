@@ -1,0 +1,35 @@
+host localhost
+PASS Python ECO TLS login + WSS + task + memory
+PASS Tk login, chat, refresh tasks and memory, logout
+exit python 0
+PASS NET48 TLS login
+PASS NET48 project + task + revision
+PASS NET48 WSS 12 deltas
+exit mono 0
+PASS Swift pre-ready WSS drop + reconnect
+PASS Swift TLS login
+PASS Swift found shared
+PASS Swift created task 1
+PASS Swift updated task
+PASS Swift shared project, tasks, revisions
+PASS Swift WSS
+exit bwrap 0
+cross-read completed work True personal True
+provider_fixture_calls ['openai', 'openai', 'deepseek']
+host 127.0.0.1
+PASS Python ECO TLS login + WSS + task + memory
+exit python 1
+PASS NET48 TLS login
+PASS NET48 project + task + revision
+PASS NET48 WSS 12 deltas
+exit mono 0
+PASS Swift pre-ready WSS drop + reconnect
+PASS Swift TLS login
+PASS Swift found shared
+PASS Swift created task 1
+PASS Swift updated task
+PASS Swift shared project, tasks, revisions
+PASS Swift WSS
+exit bwrap 0
+cross-read completed work True personal True
+provider_fixture_calls ['openai', 'openai', 'deepseek']

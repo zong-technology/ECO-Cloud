@@ -1,0 +1,10 @@
+{
+    email {$TLS_EMAIL}
+    admin off
+}
+{$ECO_DOMAIN} {
+    redir / /eco 302
+    header Strict-Transport-Security "max-age=31536000"
+    header X-Content-Type-Options nosniff
+    reverse_proxy api:8780
+}

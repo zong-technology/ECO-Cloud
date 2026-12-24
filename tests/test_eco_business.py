@@ -1,0 +1,186 @@
+import asyncio
+import hashlib
+import json
+import sys
+import tempfile
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from types import SimpleNamespace
+
+import httpx
+from fastapi.testclient import TestClient
+
+from backend.auth import create_user
+from backend.common import Config
+from backend.eco.memory_rules import current_notification
+from backend.eco.service import related_memories
+from backend.main import create_app
+
+BASE = "/api/v1/eco"
+PW = "synthetic-test-password-01"
+
+
+class ECOIntegration(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.config = Config(data_dir=Path(self.directory.name))
+        self.app = create_app(self.config)
+        self.client = self.enterContext(TestClient(self.app))
+        self.user = create_user(self.config, "life", PW)
+        create_user(self.config, "other", PW)
+        self.auth = self.login("life")
+        self.other = self.login("other")
+
+    def login(self, username):
+        token = self.client.post("/api/v1/auth", json={"username": username, "password": PW}).json()["access_token"]
+        return {"Authorization": "Bearer " + token}
+
+    def memory(self, content, *, headers=None, **fields):
+        return self.client.post(BASE + "/memory", headers=headers or self.auth,
+                                json={"content": content, "confirmed": True, **fields})
+
+    def test_explicit_request_preview_and_owner_scope(self):
+        response = self.client.post(BASE + "/memory/preview", headers=self.auth, json={"text": "请记住：我喜欢海水鱼"})
+        self.assertTrue(response.json()["proposed"])
+        self.assertEqual(self.client.get(BASE + "/memory", headers=self.auth).json()["total"], 0)
+        self.assertFalse(self.client.post(BASE + "/memory/preview", headers=self.auth,
+                         json={"text": "请记住：我的密码是合成测试值"}).json()["proposed"])
+        self.assertEqual(self.client.post(BASE + "/memory", headers=self.auth, json={"content": "未经确认"}).status_code, 422)
+        row = self.memory("周末去看海").json()["item"]
+        target = BASE + "/memory/" + row["id"]
+        self.assertEqual(self.client.get(target, headers=self.other).status_code, 404)
+        self.assertEqual(self.client.delete(target + "?revision=1&confirm=true", headers=self.other).status_code, 404)
+        self.assertEqual(self.client.patch(target, headers=self.other, json={"revision": 1, "content": "篡改"}).status_code, 404)
+        self.assertEqual(self.client.get(BASE + "/memory", headers=self.other).json()["items"], [])
+        self.assertEqual(self.client.get(target, headers=self.auth).json()["item"]["data"]["content"], "周末去看海")
+
+    def test_revision_and_permanent_deletion(self):
+        args = {"content": "薄荷育苗", "confirmed": True}
+        key = {**self.auth, "Idempotency-Key": "memo-create"}
+        first = self.client.post(BASE + "/memory", headers=key, json=args).json()["item"]
+        target = BASE + "/memory/" + first["id"]
+        revision = self.client.patch(target, headers=self.auth, json={"revision": 1, "tags": ["园艺"]}).json()["item"]["revision"]
+        stale = self.client.patch(target, headers=self.auth, json={"revision": 1, "content": "测试值"})
+        self.assertEqual(stale.status_code, 409)
+        self.assertEqual(self.client.delete(target, headers=self.auth, params={"revision": revision}).status_code, 409)
+        self.assertTrue(self.client.delete(target, headers=self.auth,
+                                         params={"revision": revision, "confirm": "true"}).json()["deleted"])
+        self.assertEqual(self.client.post(BASE + "/memory", headers=key, json=args).status_code, 410)
+        self.assertEqual(self.client.get(target, headers=self.auth).status_code, 404)
+        self.assertNotIn("薄荷育苗", self.client.get(BASE + "/memory/export", headers=self.auth).text)
+
+    def test_parallel_dedup_and_subject_conflict(self):
+        def make(text):
+            return self.memory(text).json()["item"]["id"]
+        with ThreadPoolExecutor(2) as pool:
+            ids = list(pool.map(make, ("My plant is BASIL!", "my plant is basil")))
+        self.assertEqual(ids[0], ids[1])
+        conflict = self.memory("my plant is thyme")
+        self.assertEqual((conflict.status_code, conflict.json()["code"]), (409, "MEMORY_CONFLICT"))
+        other_user = self.memory("my plant is thyme", headers=self.other)
+        self.assertEqual(other_user.status_code, 200)
+
+    def test_rank_privacy_two_levels_of_consent_and_ttl(self):
+        one = self.memory("山茶花移栽步骤", permission_scope="model_context").json()["item"]
+        self.memory("山茶花种子", permission_scope="private")
+        sensitive = self.memory("山茶花病历在家", permission_scope="model_context").json()["item"]
+        self.assertEqual(sensitive["data"]["permission_scope"], "private")
+        self.memory("山茶花不活跃", permission_scope="model_context", active=False)
+        until = (datetime.now(UTC) - timedelta(days=1)).isoformat()
+        expired = self.memory("山茶花昨日计划", expires_at=until, permission_scope="model_context").json()["item"]
+        self.assertEqual(self.client.get(BASE + "/memory/" + expired["id"], headers=self.auth).status_code, 410)
+        self.assertEqual(self.client.get(BASE + "/memory", headers=self.auth, params={"q": "昨日"}).json()["total"], 0)
+        self.assertEqual(self.client.get(BASE + "/memory", headers=self.auth,
+                         params={"q": "昨日", "include_expired": True}).json()["total"], 1)
+        conn = SimpleNamespace(app=self.app, state=SimpleNamespace())
+        args = (conn, self.user["id"], "怎么移栽山茶花")
+        self.assertEqual(asyncio.run(related_memories(*args)), [])
+        self.assertEqual(asyncio.run(related_memories(*args, consent=True, byte_budget=5)), [])
+        self.assertEqual(asyncio.run(related_memories(*args, consent=True)), [{"id": one["id"], "content": "山茶花移栽步骤"}])
+
+    def test_export_trailer_covers_multiple_pages(self):
+        for i in range(29):
+            self.memory(f"测试种植样本 {i:02}")
+        result = self.client.get(BASE + "/memory/export", headers=self.auth)
+        self.assertTrue(result.headers["content-type"].startswith("application/x-ndjson"))
+        lines = result.content.splitlines(keepends=True)
+        footer = json.loads(lines[-1])
+        self.assertEqual(footer, {"complete": True, "count": 29,
+                                 "sha256": hashlib.sha256(b"".join(lines[1:-1])).hexdigest()})
+        self.assertEqual(len({json.loads(line)["id"] for line in lines[1:-1]}), 29)
+
+    def test_task_patch_replay_occurrence_and_scope(self):
+        uri = BASE + "/tasks"
+        task = self.client.post(uri, headers=self.auth, json={"title": "校准手帐", "due_on": "2026-05-12"}).json()["item"]
+        target = uri + "/" + task["id"]
+        key = {**self.auth, "Idempotency-Key": "completed1"}
+        payload = {"revision": 1, "completed": True}
+        first = self.client.patch(target, headers=key, json=payload).json()["item"]
+        self.client.patch(target, headers=self.auth, json={"revision": 2, "notes": "第二次修改"})
+        replay = self.client.patch(target, headers=key, json=payload)
+        self.assertEqual(replay.json()["item"], first)
+        self.assertEqual(self.client.get(target, headers=self.auth).json()["item"]["data"]["notes"], "第二次修改")
+        self.assertEqual(self.client.patch(target, headers=key, json={"revision": 2, "notes": "覆盖"}).status_code, 409)
+        self.assertEqual(self.client.get(target, headers=self.other).status_code, 404)
+
+    def test_due_ack_pause_dst_and_stale_occurrences(self):
+        at = (datetime.now(UTC) - timedelta(minutes=1)).isoformat()
+        invalid = self.client.post(BASE + "/reminders", headers=self.auth, json={"title": "日程", "remind_at": "2026-05-12T07:00:00"})
+        self.assertEqual(invalid.status_code, 422)
+        row = self.client.post(BASE + "/reminders", headers=self.auth,
+                               json={"title": "日程", "remind_at": at, "repeat": "daily", "timezone": "Asia/Shanghai"}).json()["item"]
+        notifications = "/api/v1/notifications"
+        first = self.client.get(notifications, headers=self.auth).json()["items"][0]
+        self.assertEqual(first["id"], row["id"])
+        plan = BASE + "/reminders/" + row["id"]
+        self.client.patch(plan, headers=self.auth, json={"revision": 1, "paused": True})
+        self.assertEqual(self.client.get(notifications, headers=self.auth).json()["items"], [])
+        self.client.patch(plan, headers=self.auth, json={"revision": 2, "paused": False})
+        ack = notifications + "/" + row["id"] + "/ack"
+        self.assertEqual(self.client.post(ack, headers=self.auth, json={"revision": 3,
+                         "occurrence_id": first["occurrence_id"]}).status_code, 409)
+        current = self.client.get(notifications, headers=self.auth).json()["items"][0]
+        ack_key = {**self.auth, "Idempotency-Key": "ack1"}
+        body = {"revision": 3, "occurrence_id": current["occurrence_id"]}
+        self.assertEqual(self.client.post(ack, headers=ack_key, json=body).status_code, 200)
+        self.assertEqual(self.client.post(ack, headers=ack_key, json=body).status_code, 200)
+        self.assertEqual(self.client.get(notifications, headers=self.auth).json()["total"], 0)
+        synthetic = {"kind": "tasks", "id": "dst", "revision": 1, "data": {"title": "DST", "repeat": "daily",
+                     "timezone": "America/New_York", "remind_at": "2025-03-08T14:00:00+00:00"}}
+        captured = current_notification(synthetic, datetime.fromisoformat("2025-03-09T13:15:00+00:00"))
+        self.assertEqual(captured["occurrence_at"], "2025-03-09T13:00:00+00:00")
+
+    def test_project_link_requires_live_grant_never_shared_with_model(self):
+        project = self.client.post("/api/v1/deskbox/projects", headers=self.auth, json={"name": "合成工程"}).json()["item"]["id"]
+        note = {"type": "project", "project_ref": project, "permission_scope": "model_context"}
+        self.assertEqual(self.memory("工程时间表", **note).status_code, 403)
+        grant = "/api/v1/deskbox/bridge/grants/" + project
+        self.assertEqual(self.client.put(grant, headers=self.auth, json={"scopes": ["projects.read"], "expected_revision": 0}).status_code, 200)
+        entry = self.memory("工程时间表", **note).json()["item"]
+        self.assertEqual(entry["data"]["permission_scope"], "private")
+        self.assertEqual(self.client.put(grant, headers=self.auth,
+                         json={"scopes": [], "expected_revision": 1}).status_code, 200)
+        self.assertEqual(self.client.get(BASE + "/memory/" + entry["id"], headers=self.auth).status_code, 403)
+        self.assertEqual(self.client.get(BASE + "/memory", headers=self.auth).json()["total"], 0)
+        self.assertNotIn("工程时间表", self.client.get(BASE + "/memory/export", headers=self.auth).text)
+
+    def test_python_sdk_drives_versioned_api(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "packages/sdk-python"))
+        try:
+            from eco_cloud import Client
+        finally:
+            sys.path.pop(0)
+
+        def send(req):
+            return self.client.request(req.method, req.url.raw_path.decode(), content=req.content, headers=req.headers)
+
+        with Client("http://localhost", transport=httpx.MockTransport(send)) as sdk:
+            self.assertEqual(sdk.login("life", PW)["id"], self.user["id"])
+            row = sdk.save_memory(content="SDK 合成样本", confirmed=True, key="sdk1")["item"]
+            self.assertEqual(sdk.memories(query="SDK")["items"][0]["id"], row["id"])
+            self.assertEqual(sdk.projects()["items"], [])
+            with self.assertRaises(ValueError):
+                sdk.request("GET", "//not-an-origin")

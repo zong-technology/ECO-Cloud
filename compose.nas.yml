@@ -1,0 +1,58 @@
+services:
+  node:
+    image: ${ECO_IMAGE:-eco-cloud:1.0.0-rc.2}
+    command: [node]
+    user: "${ECO_CONTAINER_USER:-1000:1000}"
+    init: true
+    read_only: true
+    tmpfs: ["/tmp:size=32m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    environment:
+      ECO_DATA_DIR: /data
+      HOME_NODE_URL: ${HOME_NODE_URL:?set HOME_NODE_URL}
+      HOME_NODE_TOKEN_FILE: /run/secrets/node_token
+      ECO_DB_PASSWORD_FILE: /run/secrets/pg_app
+    volumes:
+      - type: bind
+        source: ${ECO_HOST_DATA:?set ECO_HOST_DATA}
+        target: /data
+        bind: {create_host_path: false}
+    secrets: [node_token, pg_app]
+    mem_limit: ${ECO_NODE_MEMORY:-192m}
+    pids_limit: 64
+    depends_on:
+      database: {condition: service_healthy}
+    networks: [default, business]
+  database:
+    image: postgres:16.11-bookworm@sha256:a2420e9555e2224583fe84d0bb3f0b967e69354ae3a0be55a9c14e251388c4eb
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: eco_business
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_admin
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    command: [postgres, -c, max_connections=20, -c, shared_buffers=64MB, -c, work_mem=2MB]
+    volumes:
+      - type: bind
+        source: ${ECO_PG_DIR:?set ECO_PG_DIR}
+        target: /var/lib/postgresql/data
+        bind: {create_host_path: false}
+      - ./deploy/postgres/10-node.sh:/docker-entrypoint-initdb.d/10-node.sh:ro
+    secrets: [pg_admin, pg_app]
+    healthcheck:
+      test: [CMD, pg_isready, -U, postgres, -d, eco_business]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    shm_size: 80m
+    mem_limit: ${ECO_POSTGRES_MEMORY:-320m}
+    pids_limit: 64
+    networks: [business]
+networks:
+  business: {internal: true}
+secrets:
+  node_token: {file: "${ECO_SECRETS_DIR:?set ECO_SECRETS_DIR}/node_token"}
+  pg_admin: {file: "${ECO_SECRETS_DIR:?set ECO_SECRETS_DIR}/pg_admin"}
+  pg_app: {file: "${ECO_SECRETS_DIR:?set ECO_SECRETS_DIR}/pg_app"}

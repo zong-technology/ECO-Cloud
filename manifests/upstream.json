@@ -1,0 +1,35 @@
+{
+  "ECO": {
+    "url": "https://github.com/zong-technology/ECO",
+    "branch": "feat/eco-embodiment-v1",
+    "commit": "4ec114d72e3be764fe3eb2ed152e71c76f196bad",
+    "branches": {
+      "feat/eco-alpha": "cb818572db0a444d7fd84e6a81d7770cff70bed5",
+      "feat/eco-embodiment-v1": "4ec114d72e3be764fe3eb2ed152e71c76f196bad",
+      "main": "6a6585b16b0537b0b046f2a7be99ad05984a30d6"
+    }
+  },
+  "DeskBox": {
+    "url": "https://github.com/zong-technology/DeskBox",
+    "branch": "codex/deskbox-v5-recovery",
+    "commit": "900076410c65c41a239c45f76cb0d4f81a5c2d2a",
+    "branches": {
+      "codex/deskbox-v5-p0": "7758d5d912670f4ef52c3f96bd8bd5bc57df8225",
+      "codex/deskbox-v5-recovery": "900076410c65c41a239c45f76cb0d4f81a5c2d2a",
+      "feat/holographic-ai-call": "4e4ad83580a49518eb591ba721975ea951498c6a",
+      "feat/tia-engineer-v42": "3db2fc2029e459c76dfc24833e394aacafbd502d",
+      "feat/tia-openness-attach": "1930b40ad7cd702746f4714ddd855d1decb70781",
+      "feat/tia-programming-v43": "90c1681a6e2461f9b28a6ac928982f1bea201aac",
+      "feat/tia-workbench-ui-v42": "b46b2b6309212e7158edcc1616fdb95f3fb92f7c",
+      "main": "bc9f0ed77f87540fbaa51218b59851b0f5f15e1a",
+      "release/ios-hologram-0.7.0": "e2d39199f0f1ec90b3c699a0c796cc5f342d378b",
+      "release/ios-hologram-0.8.0": "6ac3b90ae652c7ce177846eefe099e19b2926e7f",
+      "release/windows-hologram-1": "b88773b2c3506317d151037c786916c4e8e65c60",
+      "release/windows-hologram-2": "6fdc0c7382b2203503193c6806ba0fb490a3d8cc",
+      "release/windows-hologram-3": "c02a4867f9adafd58b2ca74cb5203469ac65952b",
+      "release/windows-hologram-4": "7c9e971790f61958349387fb05a0538c34b28bf1",
+      "release/windows-hologram-5": "b1cef2ae7c01943f34c9e3ed2fcf1a15c2cb5620",
+      "release/windows-hologram-6": "6ac3b90ae652c7ce177846eefe099e19b2926e7f"
+    }
+  }
+}

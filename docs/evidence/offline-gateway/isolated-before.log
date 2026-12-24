@@ -1,0 +1,4 @@
+Offline reconstructed bodies only, original payloads unavailable. Source hashes checked against receipts.
+05 ad486adec696f3d90b6a185606239950e394bcd6601cea5ba18521b83697f892 deepseek-v4.1-flash ordinary TRIAL_CONTENT ApiError [('exchange', 549), ('fail', 154)] deltas 0
+06 9d84918948da444af4ea153475643f161bfd12b1733d51b00ba4727535cbb428 deepseek-v4.1-flash stream TRIAL_INVALID ValueError [('exchange', 504), ('frames', 447)] deltas 1
+08 21048aa32fa3c6e4fac608824046811c125a4b4350ad6dd7e7c629d373b27346 glm-5.3-flash stream TRIAL_INVALID ValueError [('exchange', 537)] deltas 1

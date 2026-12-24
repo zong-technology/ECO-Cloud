@@ -1,0 +1,56 @@
+services:
+  api:
+    image: ${ECO_IMAGE:-eco-cloud:1.0.0-rc.2}
+    user: "${ECO_CONTAINER_USER:-1000:1000}"
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=48m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    environment:
+      ECO_DATA_DIR: /data
+      ECO_STORAGE_MODE: ${ECO_STORAGE_MODE:-local}
+      ECO_QUEUE_ENABLED: ${ECO_QUEUE_ENABLED:-false}
+      ECO_QUEUE_KEY_FILE: /run/secrets/queue_key
+      ECO_AI_MODELS_FILE: /run/eco-config/models.json
+    env_file:
+      - path: ${ECO_SERVICE_ENV:-./.env.service.local}
+        required: false
+    volumes:
+      - type: bind
+        source: ${ECO_HOST_DATA:?set ECO_HOST_DATA}
+        target: /data
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${ECO_MODEL_CONFIG_FILE:-./deploy/models.default.json}
+        target: /run/eco-config/models.json
+        read_only: true
+        bind: {create_host_path: false}
+    secrets: [queue_key]
+    healthcheck:
+      # 仅使用镜像自带的 Bash 内建命令。回环连接、请求路径和端口均为常量。
+      test:
+        - CMD
+        - /bin/bash
+        - --noprofile
+        - --norc
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/8780
+          printf 'GET /api/v1/health HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3
+          IFS= read -r -t 3 line <&3
+          case "$$line" in
+            'HTTP/1.1 200 '*|'HTTP/1.0 200 '*) exit 0 ;;
+            *) exit 1 ;;
+          esac
+      interval: 25s
+      timeout: 5s
+      start_period: 90s
+      retries: 3
+    mem_limit: ${ECO_APP_MEMORY:-512m}
+    pids_limit: 96
+secrets:
+  queue_key:
+    file: ${ECO_SECRETS_DIR:?set ECO_SECRETS_DIR}/queue_key
