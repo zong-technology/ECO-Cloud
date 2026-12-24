@@ -1,0 +1,36 @@
+name: Publish signed field downloads
+on:
+  push:
+    branches: [delivery/p1a-22c46f4]
+    paths: ['.github/workflows/delivery.yml']
+permissions:
+  contents: write
+jobs:
+  upload:
+    if: github.repository == 'zong-technology/ECO-Cloud'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Retrieve and check the signed delivery
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --quiet --depth=1 https://github.com/zong-technology/ECO-Cloud.git "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD -- release
+          cd release
+          echo 'c54f4d111c2609bd296e8b20ce8bf1c5ee026ed5ec48629538c2c0e0d28b9970  candidate-public.pem' | sha256sum -c -
+          openssl pkeyutl -verify -pubin -inkey candidate-public.pem -rawin -in PUBLIC-SHA256SUMS -sigfile PUBLIC-SHA256SUMS.sig
+          cat part.[0-9][0-9] > ECO-Cloud-P1A-Auto-protected.zip
+          sha256sum -c PUBLIC-SHA256SUMS
+      - name: Attach verified files to the draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd release
+          repo=zong-technology/ECO-Cloud
+          test "$(gh api repos/$repo/releases/495498489 --jq '.draft')" = true
+          for name in P1A-Field-22c46f4.zip ECO-Cloud-P1A-Auto-protected.zip Field-Guide.md SHA256SUMS SHA256SUMS.sig candidate-public.pem PUBLIC-SHA256SUMS PUBLIC-SHA256SUMS.sig; do
+            if gh api "repos/$repo/releases/495498489/assets" --jq '.[].name' | grep -Fxq "$name"; then continue; fi
+            gh release upload p1a-auto-22c46f4 --repo "$repo" "$name"
+          done
