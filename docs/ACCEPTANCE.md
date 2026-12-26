@@ -2,10 +2,11 @@
 
 ## 当前门槛 · 长期核心整改 P0（优先于历史快照）
 
-基线 c2407ab / 22c46f4 / f408a9c。新源码 8c3c904。无正式放行。[三库核查及现场证据来源](evidence/p0-core/baseline.md) · [任务书](REQUIREMENTS.md) · [调度](NEXT.md)
+基线 c2407ab / 22c46f4 / f408a9c。D1 源码 8c3c904，Cloud 整合第一批代码 b3a0ae0。无正式放行。[三库核查及现场证据来源](evidence/p0-core/baseline.md) · [任务书](REQUIREMENTS.md) · [调度](NEXT.md)
 
 | 项目 | 判定与证据 | 未完成条件 |
 |---|---|---|
+| Cloud 整合第一批 | PASS 本机隔离。37a64fd 基线 121 过，b3a0ae0 为 134 过，均 0 失败、5 跳过。[分级证据](evidence/p0-core/cloud-integrate.md) | 退避和死信竞争为模拟。CI、.NET Reader、PostgreSQL、跨版本实机及 Windows 验收 BLOCKED。无新发行包 |
 | A1 飞牛隔离部署 | PASS 现场截图。容器创建 27.45 秒、两容器运行、HTTPS 健康 | 不能外推为公网、数据库或完整业务验收 |
 | A2 Windows 基础通信 | PASS 用户现场报告。ECO 和 DeskBox 登录、local-test、真实云项目及文件上传下载 SHA 一致 | 未收到后续原始哈希清单、截图和 JSONL。早先的异地超时保留在历史中 |
 | 历史 P0 文本网关 | PASS 既有真实模型记录，见下文 RC2-echo.1 | 禁止重复调用，不代表自主执行 |

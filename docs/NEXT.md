@@ -1,10 +1,10 @@
 # 唯一下一步 · P0-D2 正式 Windows 项目中心接入绑定
 
-恢复分支 feat/p0-unified-projects，运行代码 8c3c904，文档检查点以交付 COMMIT 为准。无需用户重述。按 AGENTS.md、[长期任务书](REQUIREMENTS.md)末节、[当前验收](ACCEPTANCE.md)首表和[复核记录](evidence/p0-core/baseline.md)继续。f408a9c 是原现场工具；22c46f4 与 c2407ab 冻结，均不含 D1。GitHub 公开 main 是独立脱敏快照，不得直接推送私有历史。
+Cloud 整合第一批在独立分支 agent/codex/cloud-integrate-20261227-0323 完成，基线 37a64fd，代码 b3a0ae0，见[整合证据](evidence/p0-core/cloud-integrate.md)。D1 原提交为 8c3c904。由 Muse 保全独立分支，Windows 验收后再决定主线合并。恢复 D2 前先核对 Muse 已分派的 Windows 增量和实机结果，仅续做未完成项。无需用户重述。按 AGENTS.md、[长期任务书](REQUIREMENTS.md)末节、[当前验收](ACCEPTANCE.md)首表和[复核记录](evidence/p0-core/baseline.md)继续。f408a9c 是原现场工具；22c46f4 与 c2407ab 冻结，均不含 D1。GitHub 公开 main 是独立脱敏快照，不得直接推送私有历史。
 
-**本轮完成** D1 只在网关与 Home Node 新增项目绑定，接口及冲突语义见 API_REFERENCE.md 末节。4 项隔离测试通过。未替换安装器、镜像、NAS 容器或原始源码。现场通信已通过项不重跑，用户明确反馈的项目体系和 UI 仍为 FAIL。
+**前序完成** D1 只在网关与 Home Node 新增项目绑定，接口及冲突语义见 API_REFERENCE.md 末节。4 项隔离测试通过。未替换安装器、镜像、NAS 容器或原始源码。现场通信已通过项不重跑，用户明确反馈的项目体系和 UI 仍为 FAIL。
 
-**下轮只做 D2**。以 manifests/upstream.json 中 DeskBox Recovery 9000764 为只读装配源，先检查 src/Engineering/WorkspaceStore.cs、ProjectContext.cs、项目中心与 native/assemble.py、native/windows/CloudPage.cs。遵守上游 UI 设计及交接指引。将连接会话从设置页生命周期解耦，项目中心只建一次，默认仅本地，显式开启同步才以原生 ID 调用 PUT /api/v1/deskbox/project-bindings/{native_id}。已有云项目按明确选择及最新修订绑定。保存按 HTTPS 来源、账户和本地 ID 隔离的持久映射与未确认意图，选择创建结果，切换时丢弃晚到响应。旧网关或离线时保留本机项目并提示待处理，禁止自动回退另建。迁移有效入口后移除设置中的重复建项路径，保留原业务、备份和旧数据。
+**仍待 D2 验收**。以 manifests/upstream.json 中 DeskBox Recovery 9000764 为只读装配源，先检查 src/Engineering/WorkspaceStore.cs、ProjectContext.cs、项目中心与 native/assemble.py、native/windows/CloudPage.cs。遵守上游 UI 设计及交接指引。将连接会话从设置页生命周期解耦，项目中心只建一次，默认仅本地，显式开启同步才以原生 ID 调用 PUT /api/v1/deskbox/project-bindings/{native_id}。已有云项目按明确选择及最新修订绑定。保存按 HTTPS 来源、账户和本地 ID 隔离的持久映射与未确认意图，选择创建结果，切换时丢弃晚到响应。旧网关或离线时保留本机项目并提示待处理，禁止自动回退另建。迁移有效入口后移除设置中的重复建项路径，保留原业务、备份和旧数据。
 
 验收只覆盖该增量：本地创建零联网、一次开启和重复确认只产生一个云 ID、旧项目无损绑定、切换账号不串项、程序重开复原、失败可见且无误报。按适用范围交付独立候选、脱敏日志与截图，真机缺失仍 BLOCKED。之后才进入任务、事件、文件、权限和版本同步及离线重放，再进入 P0-E 首个授权工具闭环。每次只完成一个可验证子阶段，更新本文件和矩阵，提交并保存独立 bundle。历史模型账本封存，不重复外部请求，不接触生产。
 

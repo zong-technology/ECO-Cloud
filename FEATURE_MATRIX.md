@@ -1,6 +1,18 @@
 # 功能与兼容矩阵
 
-**最新 P1-A** 正式 Windows 源码接入、资料备份与恢复、安装包构建和隔离验证见 [验收矩阵](docs/P1A.md)。Windows 与飞牛实机待测。下文为前期快照。
+## 37a64fd 整合第一批 · b3a0ae0
+
+| 范围 | 判定 | 限制 |
+|---|---|---|
+| 项目授权与记忆检索 | PASS 本机 FastAPI、SQLite，含 D1 四项 | 仅原词法接口，无分组向量检索 |
+| 隐私与引用 | PASS 合成账号、导入、编辑、日志，模拟旧行与上下文 | 引用只允许 null，未启动真实模型 |
+| 节点暂存 | PASS 本机 SQLite、回环 WSS | 死信、超时及 TTL 竞争使用模拟 RPC 或合成时间，实机回退 BLOCKED |
+| 工程检查 | PASS 本机 Ruff 指定规则和依赖检查，父进程综合覆盖率 82% | CI、Dependabot、.NET Reader、PostgreSQL 未验 |
+| 正式客户端与部署 | 原现场交互 FAIL，Windows 与飞牛待复验 | 无新安装包，未部署，未放行 |
+
+[测试命令与分级记录](docs/evidence/p0-core/cloud-integrate.md) · [后续](docs/NEXT.md)
+
+**历史 P1-A** 正式 Windows 源码接入、资料备份与恢复、安装包构建和隔离验证见 [验收矩阵](docs/P1A.md)。Windows 与飞牛实机待测。下文为前期快照。
 
 | 功能 | 状态 | 范围 |
 | --- | --- | --- |

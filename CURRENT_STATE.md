@@ -1,6 +1,12 @@
 # 当前开发状态
 
-**最新 P1-A** 正式 Windows 源码接入、资料备份与恢复、安装包构建和隔离验证见 [验收矩阵](docs/P1A.md)。Windows 与飞牛实机待测。下文为前期快照。
+## Cloud 整合第一批 · 未发布
+
+从 37a64fd（父提交 8c3c904，P0-D1）建立本地独立分支 agent/codex/cloud-integrate-20261227-0323。代码 b3a0ae0 完成已存授权校验、检索边界、记忆隐私与引用、队列脱敏和死信处理。原 v1 嵌入引用仍为空，未引入旧快照向量索引。暂存表增加两列，见 [升级边界](HOME_NODE.md)。
+
+[隔离验证](docs/evidence/p0-core/cloud-integrate.md) 的基线为 121 通过、0 失败、5 跳过，修复后 134 通过、0 失败、5 跳过。CI、Windows、飞牛及跨版本实机回退 BLOCKED。无新安装包或镜像。DeskBox 现场交互仍为 FAIL，后续见 [NEXT](docs/NEXT.md)。下文保留历史状态。
+
+**历史 P1-A** 正式 Windows 源码接入、资料备份与恢复、安装包构建和隔离验证见 [验收矩阵](docs/P1A.md)。Windows 与飞牛实机待测。下文为前期快照。
 
 **RC2-native.1 候选，未通过生产验收。** [安装与各端配置](docs/NATIVE_RC2.md) · [实测与阻塞](docs/NATIVE_ACCEPTANCE.md)。保留 health.1 部署记录。应用镜像构建输入相同，新增预检、原生端和现场工具。
 
