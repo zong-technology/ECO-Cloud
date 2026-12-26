@@ -8160,7 +8160,14 @@
             "title": "Source"
           },
           "embedding_reference": {
-            "type": "null",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Embedding Reference"
           },
           "origin": {
@@ -8701,6 +8708,11 @@
           "conflicts": {
             "type": "integer",
             "title": "Conflicts"
+          },
+          "dead": {
+            "type": "integer",
+            "title": "Dead",
+            "default": 0
           },
           "rtt_ms": {
             "anyOf": [

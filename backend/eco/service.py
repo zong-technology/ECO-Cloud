@@ -9,8 +9,8 @@ import httpx
 from uuid import uuid4
 
 from backend.common import ApiError, publish
-from backend.upstream.memory_text import SENSITIVITY, normalized, terms
-from .memory_rules import current_notification, expired, protect_memory
+from backend.upstream.memory_text import normalized, terms
+from .memory_rules import current_notification, expired, protect_memory, sensitive_memory
 from .schemas import now
 
 
@@ -123,12 +123,12 @@ async def related_memories(request_or_ws, user_id, query, *, consent=False, limi
     filters = {"permission_scope": "model_context", "active": True}
     async for row in pages(request_or_ws, user_id, "memory", filters=filters, newest=True, max_items=1000):
         data = row["data"]
-        if data.get("type") == "project" or data.get("sensitive") or expired(data, reference):
+        if data.get("type") == "project" or data.get("project_ref") or expired(data, reference):
             continue
         if data.get("permission_scope") != "model_context" or not data.get("active"):
             continue
         text = data["content"]
-        if SENSITIVITY.search(text) or len(text.encode()) > budget:
+        if len(text.encode()) > budget or sensitive_memory(data):
             continue
         rank = relevance(data, weights)
         if rank[0] > 0:
@@ -146,7 +146,7 @@ async def related_memories(request_or_ws, user_id, query, *, consent=False, limi
 
 def memory_document(value, origin=None):
     data = value.model_dump(mode="json", by_alias=True, exclude={"confirmed"})
-    data.update(source="eco_alpha" if origin else "manual", embedding_reference=None, origin=origin)
+    data.update(source="eco_alpha" if origin else "manual", origin=origin)
     return protect_memory(data)
 
 

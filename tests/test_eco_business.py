@@ -57,6 +57,26 @@ class ECOIntegration(unittest.TestCase):
         self.assertEqual(self.client.get(BASE + "/memory", headers=self.other).json()["items"], [])
         self.assertEqual(self.client.get(target, headers=self.auth).json()["item"]["data"]["content"], "周末去看海")
 
+    def test_protected_preview_edit_and_gateway_logs(self):
+        marker = "synthetic-private-marker"
+        with self.assertLogs("eco.gateway", level="INFO") as gateway:
+            preview = self.client.post(BASE + "/memory/preview", headers=self.auth,
+                                       json={"text": "请记住：ＴＯＫＥＮ：" + marker})
+            self.assertFalse(preview.json()["proposed"])
+            row = self.memory("园艺 " + marker, permission_scope="model_context").json()["item"]
+            self.assertTrue(row["data"]["embedding_reference"])
+            target = BASE + "/memory/" + row["id"]
+            reply = self.client.patch(target, headers=self.auth,
+                                      json={"revision": 1, "summary": "病历"})
+            self.assertEqual(reply.status_code, 200)
+            data = self.client.get(target, headers=self.auth).json()["item"]["data"]
+            self.assertIsNone(data["embedding_reference"])
+            self.assertEqual(data["permission_scope"], "private")
+            self.client.get(BASE + "/memory", headers=self.other, params={"q": marker})
+        logs = "".join(gateway.output)
+        self.assertNotIn(marker, logs)
+        self.assertFalse(self.auth["Authorization"].split()[1] in logs)
+
     def test_revision_and_permanent_deletion(self):
         args = {"content": "薄荷育苗", "confirmed": True}
         key = {**self.auth, "Idempotency-Key": "memo-create"}

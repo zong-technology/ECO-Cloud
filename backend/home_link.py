@@ -73,6 +73,7 @@ class HomeLink:
             "node_id": peer.node_id if peer else None,
             "last_seen": peer.last_seen if peer else self.seen.get(owner),
             "pending": counts.get("pending", 0), "conflicts": counts.get("conflict", 0),
+            "dead": counts.get("dead", 0),
             "rtt_ms": peer.rtt_ms if peer else None,
             "cache_enabled": bool(self.outbox and self.outbox.preference(owner)),
         }
@@ -140,6 +141,9 @@ class HomeLink:
                     except StorageFault as error:
                         if error.status < 500 and error.status != 429:
                             self.outbox.mark(owner, head["queue_id"], "conflict", error.code)
+                        else:
+                            # 可重试失败：退避重试，达上限落死信不再阻塞头部。
+                            self.outbox.fail(owner, head["queue_id"], error.code)
                     else:
                         self.outbox.mark(owner, head["queue_id"], "synced")
                         continue
@@ -276,6 +280,7 @@ class NodeStatus(BaseModel):
     last_seen: str | None
     pending: int
     conflicts: int
+    dead: int = 0
     rtt_ms: float | None
     cache_enabled: bool
 

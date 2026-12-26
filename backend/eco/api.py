@@ -6,9 +6,9 @@ from fastapi.responses import StreamingResponse
 
 from backend.auth import Principal, current_user
 from backend.common import ApiError
-from backend.upstream.memory_text import DIRECT, FACT, PREFERENCE, SENSITIVITY
+from backend.upstream.memory_text import DIRECT, FACT, PREFERENCE
 from . import service
-from .memory_rules import expired
+from .memory_rules import expired, sensitive_memory
 from .schemas import (
     Deleted, MemoryCreate, MemoryDoc, MemoryPatch, MemoryType, Notifications, Page, Queued,
     RecordId, ReminderAck, ReminderData, Single, SuggestInput, Suggestion, TaskData, TaskDoc,
@@ -45,7 +45,7 @@ async def export_memories(request: Request, user: User):
 async def preview_memory(value: SuggestInput, user: User):
     direct = DIRECT.match(value.text)
     content = (direct.group(1) if direct else value.text).strip()
-    if len(content) > 300 or SENSITIVITY.search(content) or any(ch in content for ch in "\n?？"):
+    if len(content) > 300 or sensitive_memory({"content": content}) or any(ch in content for ch in "\n?？"):
         return {"proposed": False, "reason": "此内容不适合自动提议"}
     kind = "preference" if PREFERENCE.match(content) else "long_term" if FACT.match(content) or direct else None
     return {"proposed": bool(kind), "type": kind, "content": content if kind else None,

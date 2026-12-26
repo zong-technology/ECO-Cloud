@@ -1,4 +1,5 @@
 """Pure ECO business rules executed within the data-owning node's transaction."""
+import re
 from datetime import datetime
 from typing import Iterable
 
@@ -6,6 +7,7 @@ from pydantic import ValidationError
 
 from backend.upstream.memory_text import SENSITIVITY, SUBJECT, normalized
 from backend.upstream.reminders import reminder_window
+from .vector_index import embedding_reference
 from .schemas import MemoryData, MemoryPatch, ReminderData, TaskData, TaskPatch, now
 
 
@@ -13,13 +15,21 @@ def expired(data, reference):
     return bool(data.get("expires_at") and datetime.fromisoformat(data["expires_at"]) <= reference)
 
 
+def sensitive_memory(data):
+    if data.get("sensitive"):
+        return True
+    text = normalized(" ".join([data["content"], data.get("summary", ""), *data.get("tags", [])]))
+    return bool(SENSITIVITY.search(text) or re.search(r"\bbearer\s+\S+", text))
+
+
 def protect_memory(data):
-    # User tags and summaries also participate in the sensitive-context decision.
-    text = " ".join([data["content"], data.get("summary", ""), *data.get("tags", [])])
-    if data.get("sensitive") or SENSITIVITY.search(text):
+    if sensitive_memory(data):
         data["sensitive"] = True
     if data.get("sensitive") or data["type"] == "project":
         data["permission_scope"] = "private"
+        data["embedding_reference"] = None
+    else:
+        data["embedding_reference"] = embedding_reference(data["content"])
     return data
 
 

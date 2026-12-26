@@ -135,7 +135,7 @@ class Notifications(BaseModel):
 
 class MemoryDoc(MemoryData):
     source: str
-    embedding_reference: None = None
+    embedding_reference: str | None = None
     origin: LegacyOrigin | None = None
 
 
