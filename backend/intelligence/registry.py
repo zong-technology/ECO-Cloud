@@ -1,7 +1,6 @@
 """模型目录由部署者配置。调用方只能选择登记的模型，不能提交上游地址。"""
 from __future__ import annotations
 
-import json
 import os
 import re
 import sqlite3
@@ -202,12 +201,3 @@ class Registry:
                 FROM model_calls""" + clause,args).fetchone()
         return {**dict(row),"daily_limit_micro_usd":self.catalog.daily_micro_usd,
                 "monthly_limit_micro_usd":self.catalog.monthly_micro_usd}
-
-
-def registry(connection):
-    state = connection.app.state
-    from .management import guard, load_registry
-    with guard:
-        if not hasattr(state,"ai_registry"):
-            state.ai_registry = load_registry(state.config.data_dir)
-    return state.ai_registry

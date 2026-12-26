@@ -1,4 +1,5 @@
 """Pure ECO business rules executed within the data-owning node's transaction."""
+import re
 from datetime import datetime
 from typing import Iterable
 
@@ -13,13 +14,22 @@ def expired(data, reference):
     return bool(data.get("expires_at") and datetime.fromisoformat(data["expires_at"]) <= reference)
 
 
-def protect_memory(data):
-    # User tags and summaries also participate in the sensitive-context decision.
+def sensitive_memory(data):
+    if data.get("sensitive"):
+        return True
+    # Check the same text that participates in ranking, including legacy metadata.
     text = " ".join([data["content"], data.get("summary", ""), *data.get("tags", [])])
-    if data.get("sensitive") or SENSITIVITY.search(text):
+    folded = normalized(text)
+    return bool(SENSITIVITY.search(folded) or re.search(r"(?<![a-z0-9])bearer\s+\S+", folded))
+
+
+def protect_memory(data):
+    if sensitive_memory(data):
         data["sensitive"] = True
-    if data.get("sensitive") or data["type"] == "project":
+    if data.get("sensitive") or data.get("type") == "project" or data.get("project_ref") is not None:
         data["permission_scope"] = "private"
+    # v1 has no embedding provider. Never retain a stale reference across revisions.
+    data["embedding_reference"] = None
     return data
 
 

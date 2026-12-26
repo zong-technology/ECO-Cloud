@@ -1,4 +1,3 @@
-import hashlib
 import json
 import sqlite3
 import tempfile
@@ -33,6 +32,19 @@ class AlphaMigration(unittest.TestCase):
     def run_import(self, apply=False):
         return migrate(self.source, self.target, self.owner, "test-copy", apply)
 
+    def test_legacy_queued_create_rechecks_sensitivity_without_mutating_request(self):
+        store = Store(self.target)
+        draft = {"kind": "memory", "data": {"type": "knowledge", "content": "garden",
+                 "summary": "ＴＯＫＥＮ：示例", "permission_scope": "model_context", "sensitive": False,
+                 "embedding_reference": None}}
+        created = store.execute(self.owner, "eco", "create", draft, "legacy-queued")
+        self.assertEqual(draft["data"]["permission_scope"], "model_context")
+        self.assertEqual(created, store.execute(self.owner, "eco", "create", draft, "legacy-queued"))
+        data = created["item"]["data"]
+        self.assertTrue(data["sensitive"])
+        self.assertEqual(data["permission_scope"], "private")
+        self.assertIsNone(data["embedding_reference"])
+
     def test_old_schema_dry_run_and_replay(self):
         before = self.source.read_bytes()
         self.assertEqual(self.run_import()["tasks"], 1)
@@ -44,6 +56,7 @@ class AlphaMigration(unittest.TestCase):
         self.assertEqual(memories["total"], 1)
         data = memories["items"][0]["data"]
         self.assertEqual(data["permission_scope"], "private")
+        self.assertIsNone(data["embedding_reference"])
         self.assertEqual(data["origin"]["record_id"], "old-1")
         tasks = store.execute(self.owner, "eco", "list", {"kind": "tasks"})
         self.assertEqual(tasks["items"][0]["data"]["notes"], "合成任务")

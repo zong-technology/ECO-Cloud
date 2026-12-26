@@ -20,7 +20,7 @@ from backend.upstream.context import build_context
 from backend.upstream.models import GatewayError, OpenAICompatible
 from backend.upstream.settings import Personality
 from .contracts import Chat, Vision, TaskProposal
-from .registry import registry
+from .management import registry
 from .trial import PREFIX, trial_chat
 
 MAX_IMAGE = 512 * 1024

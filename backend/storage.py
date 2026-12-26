@@ -4,7 +4,6 @@ from uuid import uuid4
 
 from .common import ApiError
 from home_node.errors import StorageFault
-from home_node.store import WRITES
 
 
 async def dispatch(request, user_id: str, domain: str, operation: str, payload: dict, key: str | None = None) -> dict:

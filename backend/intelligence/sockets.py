@@ -18,7 +18,7 @@ from backend.auth import authenticate_socket, socket_protocol
 from backend.common import ApiError, control, now as timestamp
 from .contracts import Chat, SpeechStart, Vision
 from .gateway import Capture, MAX_IMAGE, activity, chat, synthesize, transcribe, vision
-from .registry import registry
+from .management import registry
 
 
 class Session:

@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError, m
 
 from backend.auth import Principal, admin
 from backend.common import ApiError, audit, control
-from .registry import Catalog, Profile, Registry, registry
+from .registry import Catalog, Profile, Registry
 
 router = APIRouter(tags=["服务器模型配置"])
 guard = RLock()
@@ -89,6 +89,14 @@ def load_registry(data_dir, vault=None):
             profile._secret = SecretStr(vault.keys[profile.id])
             reg.profiles[profile.id] = profile
     return reg
+
+
+def registry(connection):
+    state = connection.app.state
+    with guard:
+        if not hasattr(state, "ai_registry"):
+            state.ai_registry = load_registry(state.config.data_dir)
+        return state.ai_registry
 
 
 def view(reg, vault):

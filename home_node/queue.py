@@ -16,6 +16,24 @@ from .records import digest, encode, now
 MAX_ENTRIES = 256
 MAX_TOTAL_BYTES = 4 * 1024 * 1024
 TTL = timedelta(days=1)
+MAX_ATTEMPTS = 5
+BACKOFF_SECONDS = 30
+
+# Unlike the encrypted body, these codes are readable in SQLite and by the status API.
+QUEUE_CODES = frozenset({
+    "NODE_BUSY", "NODE_TIMEOUT", "NODE_OFFLINE", "NODE_ERROR", "NODE_STORAGE_ERROR",
+    "SCHEMA_MISSING", "INVALID_OPERATION", "RESULT_SIZE", "ID_CONFLICT",
+    "IDEMPOTENCY_CONFLICT", "RECORD_NOT_FOUND", "RECORD_GONE", "REVISION_CONFLICT",
+    "GRANT_CHANGED", "PROJECT_IN_USE", "DUPLICATE_MEMORY", "MEMORY_CONFLICT",
+    "OCCURRENCE_CHANGED", "INVALID_ECO_KIND", "INVALID_ECO_RECORD", "EMPTY_PATCH",
+    "QUEUE_EXPIRED", "QUEUE_KEY_MISMATCH",
+})
+
+
+def queue_code(code):
+    if code is None or (isinstance(code, str) and code in QUEUE_CODES):
+        return code
+    return "NODE_ERROR"
 
 
 class Outbox:
@@ -34,6 +52,11 @@ class Outbox:
                 created_at TEXT NOT NULL, status TEXT NOT NULL, code TEXT,
                 UNIQUE(owner,keyhash))""")
             db.execute("CREATE INDEX IF NOT EXISTS outbox_head ON outbox(owner,status,seq)")
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(outbox)")}
+            if "attempts" not in columns:
+                db.execute("ALTER TABLE outbox ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0")
+            if "next_retry_at" not in columns:
+                db.execute("ALTER TABLE outbox ADD COLUMN next_retry_at TEXT")
             db.execute("CREATE TABLE IF NOT EXISTS cache_preferences(owner TEXT PRIMARY KEY,enabled INTEGER NOT NULL)")
         if os.name == "posix":
             self.path.chmod(0o600)
@@ -86,17 +109,27 @@ class Outbox:
                        VALUES(?,?,?,?,?,?,'pending')""", (queue_id, owner, keyhash, fingerprint, encrypted, now()))
         return {"queued": True, "queue_id": queue_id, "status": "pending"}
 
+    @staticmethod
+    def _expire_entry(db, row, current):
+        if row["body"] is None:
+            return True
+        if datetime.fromisoformat(row["created_at"]) > current - TTL:
+            return False
+        db.execute("""UPDATE outbox SET body=NULL,status='conflict',code='QUEUE_EXPIRED',
+                   next_retry_at=NULL WHERE queue_id=?""", (row["queue_id"],))
+        return True
+
     def head(self, owner):
         with self.db(write=True) as db:
             row = db.execute("SELECT * FROM outbox WHERE owner=? AND status IN ('pending','conflict') ORDER BY seq LIMIT 1",
                              (owner,)).fetchone()
             if not row:
                 return None
-            if datetime.fromisoformat(row["created_at"]) < datetime.now(UTC) - TTL:
-                db.execute("UPDATE outbox SET body=NULL,status='conflict',code='QUEUE_EXPIRED' WHERE queue_id=?", (row["queue_id"],))
+            current = datetime.now(UTC)
+            if self._expire_entry(db, row, current) or row["status"] == "conflict":
                 return {"status": "conflict", "queue_id": row["queue_id"]}
-            if row["status"] == "conflict":
-                return {"status": "conflict", "queue_id": row["queue_id"]}
+            if row["next_retry_at"] and datetime.fromisoformat(row["next_retry_at"]) > current:
+                return {"status": "backoff", "queue_id": row["queue_id"]}
             try:
                 command = json.loads(self.cipher.decrypt(row["body"]))
             except (InvalidToken, ValueError):
@@ -104,9 +137,31 @@ class Outbox:
                 return {"status": "conflict", "queue_id": row["queue_id"]}
         return {"status": "pending", "queue_id": row["queue_id"], "command": command}
 
+    def fail(self, owner, queue_id, code):
+        """Schedule only transient RPC failures. Expiry may have run while awaiting the reply."""
+        with self.db(write=True) as db:
+            row = db.execute("SELECT * FROM outbox WHERE owner=? AND queue_id=?",
+                             (owner, queue_id)).fetchone()
+            current = datetime.now(UTC)
+            if row and row["status"] in ("pending", "conflict") and self._expire_entry(db, row, current):
+                return "conflict"
+            if not row or row["status"] != "pending":
+                raise StorageFault(404, "QUEUE_ENTRY_MISSING", "未找到本人待处理的条目")
+            attempts = row["attempts"] + 1
+            status, retry_at = "dead", None
+            if attempts < MAX_ATTEMPTS:
+                status = "pending"
+                delay = timedelta(seconds=BACKOFF_SECONDS * 2 ** (attempts - 1))
+                retry_at = (current + delay).isoformat(timespec="microseconds")
+            db.execute("""UPDATE outbox SET status=?,attempts=?,next_retry_at=?,code=?
+                          WHERE owner=? AND queue_id=?""",
+                       (status, attempts, retry_at, queue_code(code), owner, queue_id))
+            return "backoff" if retry_at else "dead"
+
     def counts(self, owner):
         with self.db() as db:
-            rows = db.execute("SELECT status,COUNT(*) n FROM outbox WHERE owner=? AND status IN ('pending','conflict') GROUP BY status",
+            rows = db.execute("""SELECT status,COUNT(*) n FROM outbox WHERE owner=?
+                              AND status IN ('pending','conflict','dead') GROUP BY status""",
                               (owner,)).fetchall()
         return {row["status"]: row["n"] for row in rows}
 
@@ -114,14 +169,18 @@ class Outbox:
         cutoff = (datetime.now(UTC) - TTL).isoformat(timespec="microseconds")
         with self.db(write=True) as db:
             # 保留顺序标记供本人决定；过期正文立即销毁。
-            db.execute("""UPDATE outbox SET body=NULL,status='conflict',code='QUEUE_EXPIRED'
-                       WHERE created_at<? AND body IS NOT NULL""", (cutoff,))
+            db.execute("""UPDATE outbox SET body=NULL,next_retry_at=NULL,code='QUEUE_EXPIRED',
+                       status=CASE WHEN status='dead' THEN 'dead' ELSE 'conflict' END
+                       WHERE created_at<=? AND body IS NOT NULL""", (cutoff,))
 
     def mark(self, owner, queue_id, status, code=None):
         with self.db(write=True) as db:
-            changed = db.execute("""UPDATE outbox SET status=?,code=?,body=CASE WHEN ?='conflict' THEN body ELSE NULL END
-                            WHERE owner=? AND queue_id=? AND status IN ('pending','conflict')""",
-                                 (status, code, status, owner, queue_id)).rowcount
+            changed = db.execute("""UPDATE outbox SET status=:status,next_retry_at=NULL,
+                            code=CASE WHEN :status='conflict' AND body IS NULL THEN code ELSE :code END,
+                            body=CASE WHEN :status='conflict' THEN body ELSE NULL END
+                            WHERE owner=:owner AND queue_id=:id AND (status IN ('pending','conflict')
+                            OR (status='dead' AND :status='discarded'))""",
+                                 dict(status=status, code=queue_code(code), owner=owner, id=queue_id)).rowcount
             if not changed:
                 raise StorageFault(404, "QUEUE_ENTRY_MISSING", "未找到本人待处理的条目")
             db.execute("""DELETE FROM outbox WHERE seq IN (SELECT seq FROM outbox WHERE owner=?
@@ -129,4 +188,5 @@ class Outbox:
 
     def list(self, owner):
         with self.db() as db:
-            return [dict(row) for row in db.execute("SELECT queue_id,status,created_at,code FROM outbox WHERE owner=? ORDER BY seq", (owner,))]
+            rows = db.execute("SELECT queue_id,status,created_at,code FROM outbox WHERE owner=? ORDER BY seq", (owner,))
+            return [dict(row, code=queue_code(row["code"])) for row in rows]

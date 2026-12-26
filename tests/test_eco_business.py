@@ -8,13 +8,14 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import httpx
 from fastapi.testclient import TestClient
 
 from backend.auth import create_user
 from backend.common import Config
-from backend.eco.memory_rules import current_notification
+from backend.eco.memory_rules import apply_patch, current_notification
 from backend.eco.service import related_memories
 from backend.main import create_app
 
@@ -56,6 +57,64 @@ class ECOIntegration(unittest.TestCase):
         self.assertEqual(self.client.patch(target, headers=self.other, json={"revision": 1, "content": "篡改"}).status_code, 404)
         self.assertEqual(self.client.get(BASE + "/memory", headers=self.other).json()["items"], [])
         self.assertEqual(self.client.get(target, headers=self.auth).json()["item"]["data"]["content"], "周末去看海")
+
+    def test_grant_shape_and_search_statistics(self):
+        uri = BASE + "/memory"
+        query = {"q": "pump valve", "limit": 1}
+        self.memory("pump")
+        self.memory("valve")
+        before = self.client.get(uri, headers=self.auth, params=query).json()
+        self.assertEqual(before["total"], 2)
+        project = self.client.post("/api/v1/deskbox/projects", headers=self.auth, json={"name": "隔离项目"}).json()["item"]["id"]
+        grant = "/api/v1/deskbox/bridge/grants/" + project
+        result = self.client.put(grant, headers=self.auth, json={"scopes": ["projects.read"], "expected_revision": 0})
+        grant_id = result.json()["item"]["id"]
+        note = self.memory("pump valve", type="project", project_ref=project).json()["item"]
+        self.assertEqual(self.client.get(uri, headers=self.auth, params=query).json()["total"], 3)
+        # Simulate a legacy or malformed grant at the storage boundary, bypassing PUT validation.
+        for rev, scopes in enumerate(("prefix.projects.read", {"projects.read": False}, ["projects.read", None], None), 1):
+            with self.subTest(revision=rev):
+                self.app.state.home.store.execute(self.user["id"], "deskbox", "update", {
+                    "kind": "grants", "project_id": project, "id": grant_id, "expected_revision": rev,
+                    "data": {"scopes": scopes} if scopes is not None else {},
+                })
+                self.assertEqual(self.client.get(uri + "/" + note["id"], headers=self.auth).status_code, 403)
+                self.assertEqual(self.client.get(BASE + "/deskbox/projects", headers=self.auth).json()["total"], 0)
+                self.assertEqual(self.client.get(uri, headers=self.auth, params=query).json(), before)
+
+    def test_memory_query_boundaries_and_list_mode(self):
+        self.memory("aggregate")
+        entry = self.memory("园艺 GATE-01").json()["item"]
+        for query in ("gate", "ＧＡＴＥ", "园艺", "gate-01"):
+            with self.subTest(query=query):
+                result = self.client.get(BASE + "/memory", headers=self.auth, params={"q": query}).json()
+                self.assertEqual([row["id"] for row in result["items"]], [entry["id"]])
+        for query in ("missing", "gat", "？"):
+            with self.subTest(query=query):
+                self.assertEqual(self.client.get(BASE + "/memory", headers=self.auth, params={"q": query}).json()["total"], 0)
+        self.assertEqual(self.client.get(BASE + "/memory", headers=self.auth).json()["total"], 2)
+        for limit in (0, -1):
+            self.assertEqual(self.client.get(BASE + "/memory", headers=self.auth, params={"limit": limit}).status_code, 422)
+
+    def test_normalized_preview_write_edit_and_logs(self):
+        uri = BASE + "/memory"
+        marker = "synthetic-marker"
+        with self.assertLogs("eco.gateway", level="INFO") as logs:
+            for text in ("ＴＯＫＥＮ：" + marker, "Ｂｅａｒｅｒ " + marker, "凭据Bearer " + marker):
+                with self.subTest(kind=text[:2]):
+                    reply = self.client.post(uri + "/preview", headers=self.auth, json={"text": "请记住：" + text})
+                    self.assertFalse(reply.json()["proposed"])
+            row = self.memory("garden " + marker, summary="ＴＯＫＥＮ：示例", permission_scope="model_context").json()["item"]
+            edited = self.memory("garden update", permission_scope="model_context").json()["item"]
+            changed = self.client.patch(uri + "/" + edited["id"], headers=self.auth,
+                                        json={"revision": 1, "tags": ["Bearer " + marker]}).json()["item"]
+            for item in (row, changed):
+                self.assertTrue(item["data"]["sensitive"])
+                self.assertEqual(item["data"]["permission_scope"], "private")
+                self.assertIsNone(item["data"]["embedding_reference"])
+            conn = SimpleNamespace(app=self.app, state=SimpleNamespace())
+            self.assertEqual(asyncio.run(related_memories(conn, self.user["id"], "garden", consent=True)), [])
+        self.assertNotIn(marker, "\n".join(logs.output))
 
     def test_revision_and_permanent_deletion(self):
         args = {"content": "薄荷育苗", "confirmed": True}
@@ -184,3 +243,23 @@ class ECOIntegration(unittest.TestCase):
             self.assertEqual(sdk.projects()["items"], [])
             with self.assertRaises(ValueError):
                 sdk.request("GET", "//not-an-origin")
+
+
+class LegacyMemoryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_context_rechecks_every_field_and_project_link(self):
+        async def rows(*args, **kwargs):
+            changes = [{}, {"tags": ["病历"]}, {"summary": "ＴＯＫＥＮ：示例"}, {"content": "garden Bearer example"},
+                       {"project_ref": "synthetic"}, {"sensitive": True}, {"active": "false"}]
+            for i, extra in enumerate(changes):
+                yield {"id": str(i), "updated_at": "2026", "data": {
+                    "content": "garden", "permission_scope": "model_context", "type": "knowledge", "active": True, **extra}}
+
+        with patch("backend.eco.service.pages", rows):
+            self.assertEqual(await related_memories(None, "owner", "garden", consent=True),
+                             [{"id": "0", "content": "garden"}])
+
+    def test_patch_invalidates_stale_reference(self):
+        old = {"revision": 1, "data": {"content": "garden", "type": "knowledge", "embedding_reference": "old"}}
+        for edits in ({"content": "garden update"}, {"summary": "病历"}, {"tags": ["green"]}):
+            with self.subTest(field=next(iter(edits))):
+                self.assertIsNone(apply_patch("memory", old, edits)["embedding_reference"])

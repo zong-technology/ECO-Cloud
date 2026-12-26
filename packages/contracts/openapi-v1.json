@@ -8702,6 +8702,11 @@
             "type": "integer",
             "title": "Conflicts"
           },
+          "dead": {
+            "type": "integer",
+            "title": "Dead",
+            "default": 0
+          },
           "rtt_ms": {
             "anyOf": [
               {

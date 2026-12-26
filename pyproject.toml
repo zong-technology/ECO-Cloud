@@ -1,0 +1,13 @@
+[tool.ruff]
+target-version = "py312"
+include = ["backend/**/*.py", "home_node/**/*.py", "tests/test_*.py"]
+
+[tool.ruff.lint]
+select = ["E4", "E9", "F"]
+
+[tool.coverage.run]
+branch = true
+source = ["backend", "home_node"]
+
+[tool.coverage.report]
+show_missing = true

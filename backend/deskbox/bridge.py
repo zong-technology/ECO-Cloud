@@ -1,17 +1,18 @@
 from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from backend.auth import Principal, current_user
 from backend.common import ApiError
-from .models import Confirm, Event, Grant, Id, Item, Page, ProposalIn, Receipt, Report, Row, Summary, Task
+from .models import Confirm, Event, Grant, Id, Item, Page, ProposalIn, Receipt, Report, Row, ScopeName, Summary, Task
 from .service import derive_key, operate, project_row, summary, write_key
 
 router = APIRouter(tags=["DeskBox 项目授权联动"])
 BRIDGE = "/api/v1/eco/deskbox"
 OWNER = "/api/v1/deskbox/bridge"
 Who = Depends(current_user)
+GRANT_SCOPES = TypeAdapter(list[ScopeName])
 
 
 def grant_id(user_id, project_id):
@@ -30,7 +31,13 @@ async def grant_record(request, user, project_id):
 
 async def require(request, user, project_id, scope):
     row = await grant_record(request, user, project_id)
-    if scope not in row["data"]["scopes"]:
+    # Stored grants may predate the current PUT validator. Never match substrings or mapping keys.
+    data = row.get("data")
+    try:
+        scopes = GRANT_SCOPES.validate_python(data.get("scopes") if isinstance(data, dict) else None, strict=True)
+    except ValidationError:
+        scopes = []
+    if scope not in scopes:
         raise ApiError(403, "PROJECT_SCOPE_DENIED", "当前项目尚未授权此联动操作")
     return row
 

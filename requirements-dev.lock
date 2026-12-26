@@ -1,0 +1,5 @@
+# Local QA tools for CPython 3.12 on Linux x86_64. Install separately from runtime dependencies.
+coverage==7.13.1 \
+    --hash=sha256:c223d078112e90dc0e5c4e35b98b9584164bea9fbbd221c0b21c5241f6d51b62
+ruff==0.14.10 \
+    --hash=sha256:59aabd2e2c4fd614d2862e7939c34a532c04f1084476d6833dddef4afab87e9f

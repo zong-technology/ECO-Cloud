@@ -3,14 +3,15 @@ import asyncio
 import hashlib
 import heapq
 import json
+import re
 from urllib.parse import quote
 
 import httpx
 from uuid import uuid4
 
 from backend.common import ApiError, publish
-from backend.upstream.memory_text import SENSITIVITY, normalized, terms
-from .memory_rules import current_notification, expired, protect_memory
+from backend.upstream.memory_text import normalized, terms
+from .memory_rules import current_notification, expired, protect_memory, sensitive_memory
 from .schemas import now
 
 
@@ -77,11 +78,11 @@ def query_weights(text):
     return {term: 1 if len(term) == 2 and not term.isascii() else 2 for term in terms(text)}
 
 
-def relevance(data, weights, query=None):
+def relevance(data, weights, phrase=None):
     haystack = " ".join([data["content"], data.get("summary", ""), *data.get("tags", [])])
     words = terms(haystack)
     score = sum(weights[term] for term in words & weights.keys())
-    if query and query in normalized(haystack):
+    if phrase and phrase.search(normalized(haystack)):
         score += max(1, sum(weights.values()))
     return score, -len(words), data.get("importance", 3), data.get("confidence", 1)
 
@@ -91,12 +92,18 @@ async def search_memories(request, user, query, kind, include_expired, offset, l
     selected = []
     weights = query_weights(query)
     needle = normalized(query)
+    if query.strip() and not needle:
+        return {"items": [], "total": 0, "offset": offset, "limit": limit}
+    # Apply the same ASCII word boundaries as terms(), without breaking Han substring searches.
+    left = r"(?<![a-z0-9])" if re.match("[a-z0-9]", needle) else ""
+    right = r"(?![a-z0-9])" if re.search("[a-z0-9]$", needle) else ""
+    phrase = re.compile(left + re.escape(needle) + right) if needle else None
     async for row in visible_memories(request, user, kind=kind, include_expired=include_expired):
         if not needle:
             if offset <= total < offset + limit:
                 selected.append(row)
         else:
-            rank = relevance(row["data"], weights, needle)
+            rank = relevance(row["data"], weights, phrase)
             if rank[0] <= 0:
                 continue
             entry = (rank, row["updated_at"], row["id"], row)
@@ -123,12 +130,12 @@ async def related_memories(request_or_ws, user_id, query, *, consent=False, limi
     filters = {"permission_scope": "model_context", "active": True}
     async for row in pages(request_or_ws, user_id, "memory", filters=filters, newest=True, max_items=1000):
         data = row["data"]
-        if data.get("type") == "project" or data.get("sensitive") or expired(data, reference):
+        if data.get("type") == "project" or data.get("project_ref") is not None or expired(data, reference):
             continue
-        if data.get("permission_scope") != "model_context" or not data.get("active"):
+        if data.get("permission_scope") != "model_context" or data.get("active") is not True:
             continue
         text = data["content"]
-        if SENSITIVITY.search(text) or len(text.encode()) > budget:
+        if sensitive_memory(data) or len(text.encode()) > budget:
             continue
         rank = relevance(data, weights)
         if rank[0] > 0:
@@ -146,7 +153,7 @@ async def related_memories(request_or_ws, user_id, query, *, consent=False, limi
 
 def memory_document(value, origin=None):
     data = value.model_dump(mode="json", by_alias=True, exclude={"confirmed"})
-    data.update(source="eco_alpha" if origin else "manual", embedding_reference=None, origin=origin)
+    data.update(source="eco_alpha" if origin else "manual", origin=origin)
     return protect_memory(data)
 
 

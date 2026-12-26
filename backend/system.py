@@ -158,7 +158,7 @@ def api_schema(request: Request, user: Principal = Depends(current_user)) -> dic
 
 @router.websocket("/ws/v1/events")
 async def events(ws: WebSocket):
-    from .eco.api import stream_due_events
+    from .eco.service import stream_due_events
 
     user = await authenticate_socket(ws)
     await ws.accept(subprotocol=socket_protocol(ws))

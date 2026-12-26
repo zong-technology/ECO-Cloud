@@ -88,6 +88,10 @@ class Store:
         current = None
         item_id = identifier(payload.get("id") or uuid4().hex)
         data = record_data(payload.get("data"))
+        if domain == "eco" and scope.kind == "memory" and op == "create":
+            # Old offline drafts can arrive after an upgrade. Keep the original receipt fingerprint.
+            from backend.eco.memory_rules import protect_memory
+            data = protect_memory(data.copy())
         if domain == "deskbox" and scope.kind == "projects" and op == "create" and data.get("native_project_id"):
             from .project_binding import check_import
             check_import(scope, data)

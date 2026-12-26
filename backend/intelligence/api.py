@@ -12,8 +12,7 @@ from backend.auth import Principal, admin, current_user
 from backend.common import ApiError, audit, control
 from .contracts import Chat, ChatResult, ModelChoice, ModelList, Options, Vision, VisionResult
 from .gateway import FRAME_BYTES, MAX_FRAMES, MAX_IMAGE, activity, chat, prepare_image, vision
-from .registry import registry
-from .management import router as management
+from .management import registry, router as management
 from .trial import router as trials
 from backend.storage import dispatch
 from .sockets import accept_session
