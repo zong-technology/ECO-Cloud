@@ -3,6 +3,7 @@ from datetime import UTC, date, datetime
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
+from backend.clock import utc_now
 from backend.auth import Principal, current_user
 from backend.common import ApiError
 from .models import Confirm, Event, Grant, Id, Item, Page, ProposalIn, Receipt, Report, Row, ScopeName, Summary, Task
@@ -37,7 +38,9 @@ async def require(request, user, project_id, scope):
         scopes = GRANT_SCOPES.validate_python(data.get("scopes") if isinstance(data, dict) else None, strict=True)
     except ValidationError:
         scopes = []
-    if scope not in scopes:
+    if (scope not in scopes or data.get("client") != "eco-v1" or row.get("kind") != "grants"
+            or row.get("user_id") != user.id or row.get("project_id") != project_id
+            or row.get("id") != grant_id(user.id, project_id)):
         raise ApiError(403, "PROJECT_SCOPE_DENIED", "当前项目尚未授权此联动操作")
     return row
 
@@ -110,7 +113,7 @@ shared_list("files", "files.read")
 @router.get(BRIDGE + "/projects/{project_id}/report", response_model=Report)
 async def report(project_id: Id, request: Request, day: date | None = None, user: Principal = Who):
     await require(request, user, project_id, "reports.read")
-    day = day or datetime.now(UTC).date()
+    day = day or utc_now().date()
     overview = await summary(request, user, project_id)
     rows = {}
     truncated = False
@@ -122,7 +125,7 @@ async def report(project_id: Id, request: Request, day: date | None = None, user
             items = page["items"]
             rows[kind].extend(r for r in items if datetime.fromisoformat(r["updated_at"]).astimezone(UTC).date() == day)
             page_offset += len(items)
-            if not items or page_offset >= page["total"] or datetime.fromisoformat(items[-1]["updated_at"]).date() < day:
+            if not items or page_offset >= page["total"] or datetime.fromisoformat(items[-1]["updated_at"]).astimezone(UTC).date() < day:
                 break
             if len(rows[kind]) >= 128 or page_offset >= 4096:
                 truncated = True

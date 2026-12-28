@@ -1,6 +1,8 @@
-# 云服务器部署
+# Aveia Cloud 云服务器部署
 
-新服务器优先用解包目录的 `sudo ./deploy.sh --bootstrap --public-key /安全位置/candidate-public.pem`。支持 Ubuntu 24.04、Debian 12/13 x86_64。向导默认以一个域名访问三个 Web 入口及 API/WSS。80/443 需要可用，云端只在环回暴露应用健康端口。需要用五个子域名时传入按 `.env.cloud.example` 填写的 `--env-file`。 [部署入口](DEPLOYMENT.md)
+若下载的是 `aveia-cloud-<版本>.tar.gz`，请先读[便携源码包说明](DEPLOYMENT.md#便携源码包)。以下步骤适用于配有签名清单的发行包。
+
+使用签名发行包时，在新服务器运行解包目录的 `sudo ./deploy.sh --bootstrap --public-key /安全位置/candidate-public.pem`。支持 Ubuntu 24.04、Debian 12/13 x86_64。向导默认以一个域名访问三个 Web 入口及 API/WSS。80/443 需要可用，云端只在环回暴露应用健康端口。需要用五个子域名时传入按 `.env.cloud.example` 填写的 `--env-file`。 [部署入口](DEPLOYMENT.md)
 
 ## 分域配置与运行
 

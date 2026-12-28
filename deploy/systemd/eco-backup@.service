@@ -1,5 +1,5 @@
 [Unit]
-Description=ECO Cloud managed backup (%i)
+Description=Aveia Cloud managed backup (%i)
 [Service]
 Type=oneshot
 EnvironmentFile=%h/.config/eco-cloud/backup.env

@@ -2,18 +2,22 @@
 
 ## 当前门槛 · 长期核心整改 P0（优先于历史快照）
 
-基线 c2407ab / 22c46f4 / f408a9c。D1 源码 8c3c904，Cloud 整合第一批代码 b3a0ae0。无正式放行。[三库核查及现场证据来源](evidence/p0-core/baseline.md) · [任务书](REQUIREMENTS.md) · [调度](NEXT.md)
+基线 c2407ab / 22c46f4 / f408a9c。D1 源码 8c3c904，Cloud 整合第一批代码 b3a0ae0，第二批 c46df59 / 26f0bde。无正式放行。[三库核查及现场证据来源](evidence/p0-core/baseline.md) · [任务书](REQUIREMENTS.md) · [调度](NEXT.md)
 
 | 项目 | 判定与证据 | 未完成条件 |
 |---|---|---|
+| [便携包安装前自检](../DEPLOYMENT.md#新实例安装前自检) | 基线 `cc7849a`，便携包、向导和容量 27 项通过，含新自检 13 项。全套记录见包外 `report4-cloud-next.md` | Docker 元数据使用模拟。缺真实 Docker 主机、飞牛和公网环境 |
+| [Aveia Cloud 改名与打包](PROJECT_STATE.md) | PASS 本地隔离。`a969617` 183 项 → `3ca0306` 191 通过、0 失败、0 跳过，综合覆盖率 84.78%。未签名 tar.gz 已产出 | Docker 调度为模拟，托管 CI、实装与新包实机待验 |
+| Cloud 网关及会话增量 | PASS 本地隔离。d071e10 全套 183 项通过，新增 20 项，综合覆盖率 84.78%。[分级证据](evidence/p0-core/cloud-gateway.md) | 兼容上游为环回夹具，公网和 NAS 实机未验。工作流继续单列 |
+| Cloud 整合第二批 | PASS 本地隔离。151 通过、0 失败、0 跳过、84% 覆盖率。含独立 PostgreSQL 4 项和 Linux Reader 1 项。[分级证据](evidence/p0-core/cloud-next.md) | 模型与语音回复为模拟。工作流仅保全，远端、Windows、飞牛和公网实机待验。无新包 |
 | Cloud 整合第一批 | PASS 本机隔离。37a64fd 基线 121 过，b3a0ae0 为 134 过，均 0 失败、5 跳过。[分级证据](evidence/p0-core/cloud-integrate.md) | 退避和死信竞争为模拟。CI、.NET Reader、PostgreSQL、跨版本实机及 Windows 验收 BLOCKED。无新发行包 |
 | A1 飞牛隔离部署 | PASS 现场截图。容器创建 27.45 秒、两容器运行、HTTPS 健康 | 不能外推为公网、数据库或完整业务验收 |
 | A2 Windows 基础通信 | PASS 用户现场报告。ECO 和 DeskBox 登录、local-test、真实云项目及文件上传下载 SHA 一致 | 未收到后续原始哈希清单、截图和 JSONL。早先的异地超时保留在历史中 |
 | 历史 P0 文本网关 | PASS 既有真实模型记录，见下文 RC2-echo.1 | 禁止重复调用，不代表自主执行 |
-| DeskBox 架构及交互 | FAIL 现场反馈与源码吻合。重复建项、未选中、空列表、按钮不可见、设置藏入口、无反馈 | P0-D2 起在正式项目中心整改，按原场景、多 DPI、主题和新用户操作复验 |
+| DeskBox 架构及交互 | FAIL 现场反馈与源码吻合。重复建项、未选中、空列表、按钮不可见、设置藏入口、无反馈 | DeskBox `698267c` 据交接记录通过 Windows 13 组，仍需按原场景、多 DPI、主题和新用户操作复验 |
 | P0-D1 项目绑定服务 | PASS 隔离。8c3c904，Python 3.12.14，FastAPI TestClient、临时 SQLite、双合成账号。[4 项测试日志](evidence/p0-core/binding.log) | 仅新增服务接口。Windows 未调用，未打包部署，无界面截图。未验 PostgreSQL、跨 WSS 的真实节点或整机重启 |
 | 任务/事件链路与离线同步 | 未完成。绑定前已有任务、事件、文件和授权在隔离测试中保留 | 需正式客户端、断开重连、跨端冲突及真实项目生命周期复验 |
-| ECO 授权撤销与自主工具 | 未完成。最小执行场景见核查记录 | 需逐步工具回执、授权失效及真实结果证据。Skydive 同条件对比 BLOCKED，缺对照环境 |
+| Aveia 授权撤销与自主工具 | `8a5b591` 已有本机授权只读计划与回执核验。跨端自主工具仍未完成 | 需逐步工具回执、授权失效及真实结果证据。Skydive 同条件对比 BLOCKED，缺对照环境 |
 | A3 无人值守和还原 | BLOCKED 等待获授权的 Windows、飞牛与第二台电脑实际操作和证据 | 真实计划、重启、断网恢复、版本筛选、双端不传播删除、防覆盖及换机 SHA |
 | 其他终端及基础设施 | iPhone、ESP 实机、正式公网 BLOCKED；Android、macOS、Linux、Web 全能力未验收 | 缺对应终端、授权独立环境、公网证书和性能数据。禁止购机 |
 | 工程软件和现场 | BLOCKED 缺合法软件环境、授权测试工程与现场人员 | 按任务书分模块验收，生产写入禁止 |

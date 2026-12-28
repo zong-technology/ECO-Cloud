@@ -76,11 +76,17 @@ class ECOIntegration(unittest.TestCase):
             with self.subTest(revision=rev):
                 self.app.state.home.store.execute(self.user["id"], "deskbox", "update", {
                     "kind": "grants", "project_id": project, "id": grant_id, "expected_revision": rev,
-                    "data": {"scopes": scopes} if scopes is not None else {},
+                    "data": {"scopes": scopes, "client": "eco-v1"} if scopes is not None else {},
                 })
                 self.assertEqual(self.client.get(uri + "/" + note["id"], headers=self.auth).status_code, 403)
                 self.assertEqual(self.client.get(BASE + "/deskbox/projects", headers=self.auth).json()["total"], 0)
                 self.assertEqual(self.client.get(uri, headers=self.auth, params=query).json(), before)
+
+        self.app.state.home.store.execute(self.user["id"], "deskbox", "update", {
+            "kind": "grants", "project_id": project, "id": grant_id, "expected_revision": 5,
+            "data": {"scopes": ["projects.read"], "client": "another-client"},
+        })
+        self.assertEqual(self.client.get(uri, headers=self.auth, params=query).json(), before)
 
     def test_memory_query_boundaries_and_list_mode(self):
         self.memory("aggregate")
@@ -115,6 +121,80 @@ class ECOIntegration(unittest.TestCase):
             conn = SimpleNamespace(app=self.app, state=SimpleNamespace())
             self.assertEqual(asyncio.run(related_memories(conn, self.user["id"], "garden", consent=True)), [])
         self.assertNotIn(marker, "\n".join(logs.output))
+
+    def test_untrusted_node_rows_never_enter_ranking_export_or_detail(self):
+        from copy import deepcopy
+        from backend.eco import service
+
+        good = self.memory("garden allowed", permission_scope="model_context").json()["item"]
+        foreign = self.memory("garden foreign", headers=self.other, permission_scope="model_context").json()["item"]
+        rows = [foreign, dict(good, kind="tasks"), dict(good, project_id="other")]
+        for change in ({"type": "project"}, {"project_ref": ""}, {"expires_at": "invalid"},
+                       {"type": "session", "expires_at": None}, {"expires_at": "2026-01-01T00:00:00"}):
+            row = deepcopy(good)
+            row["data"].update(change)
+            rows.append(row)
+
+        async def mixed(conn, owner, op, payload):
+            if op == "get":
+                return {"item": foreign if conn is not None else good}
+            return {"items": rows + [good], "total": len(rows) + 1}
+
+        with patch.object(service, "storage", mixed), patch.object(service, "relevance", wraps=service.relevance) as rank:
+            result = self.client.get(BASE + "/memory", headers=self.auth, params={"q": "garden", "limit": 1}).json()
+            self.assertEqual((result["total"], result["items"]), (1, [good]))
+            self.assertEqual(rank.call_count, 1)
+            export = self.client.get(BASE + "/memory/export", headers=self.auth).text.splitlines()
+            self.assertEqual(json.loads(export[-1])["count"], 1)
+            self.assertNotIn("foreign", "".join(export))
+            self.assertEqual(self.client.get(BASE + "/memory/" + good["id"], headers=self.auth).status_code, 404)
+            found = asyncio.run(related_memories(None, self.user["id"], "garden", consent=True))
+            self.assertEqual(found, [{"id": good["id"], "content": "garden allowed"}])
+            self.assertEqual(rank.call_count, 2)
+
+    def test_revoke_during_paging_rechecks_project_before_scoring(self):
+        from backend.eco import service
+
+        project = self.client.post("/api/v1/deskbox/projects", headers=self.auth, json={"name": "分页"}).json()["item"]["id"]
+        grant = "/api/v1/deskbox/bridge/grants/" + project
+        self.client.put(grant, headers=self.auth, json={"scopes": ["projects.read"], "expected_revision": 0})
+        fields = {"type": "project", "project_ref": project}
+        older = self.memory("garden blocked", **fields).json()["item"]
+        self.assertEqual(self.memory("garden visible", **fields).status_code, 200)
+        original = service.storage
+
+        async def paged(conn, owner, op, payload):
+            if payload["offset"]:
+                reply = await asyncio.to_thread(self.client.put, grant, headers=self.auth,
+                                                json={"scopes": [], "expected_revision": 1})
+                self.assertEqual(reply.status_code, 200)
+            return await original(conn, owner, op, {**payload, "limit": 1})
+
+        with patch.object(service, "storage", paged), patch.object(service, "relevance", wraps=service.relevance) as rank:
+            result = self.client.get(BASE + "/memory", headers=self.auth, params={"q": "garden"})
+            self.assertEqual(result.status_code, 403)
+            self.assertNotIn("total", result.json())
+            self.assertNotIn("garden", result.text)
+            self.assertEqual(rank.call_count, 1)
+        self.assertEqual(self.client.get(BASE + "/memory/" + older["id"], headers=self.auth).status_code, 403)
+
+    def test_model_candidate_must_still_be_current_at_readback(self):
+        from backend.eco import service
+
+        note = self.memory("garden once", permission_scope="model_context").json()["item"]
+        original = service.storage
+        conn = SimpleNamespace(app=self.app, state=SimpleNamespace())
+
+        async def revoke(request, owner, op, payload, key=None):
+            if request is conn and op == "get":
+                result = await asyncio.to_thread(self.client.patch, BASE + "/memory/" + note["id"],
+                                                 headers=self.auth, json={"revision": 1, "permission_scope": "private"})
+                self.assertEqual(result.status_code, 200)
+            return await original(request, owner, op, payload, key)
+
+        with patch.object(service, "storage", revoke):
+            self.assertEqual(asyncio.run(related_memories(conn, self.user["id"], "garden", consent=True)), [])
+        self.assertEqual(self.client.get(BASE + "/memory/" + note["id"], headers=self.auth).json()["item"]["revision"], 2)
 
     def test_revision_and_permanent_deletion(self):
         args = {"content": "薄荷育苗", "confirmed": True}
@@ -251,10 +331,16 @@ class LegacyMemoryTests(unittest.IsolatedAsyncioTestCase):
             changes = [{}, {"tags": ["病历"]}, {"summary": "ＴＯＫＥＮ：示例"}, {"content": "garden Bearer example"},
                        {"project_ref": "synthetic"}, {"sensitive": True}, {"active": "false"}]
             for i, extra in enumerate(changes):
-                yield {"id": str(i), "updated_at": "2026", "data": {
+                yield {"id": str(i), "kind": "memory", "user_id": "owner", "revision": 1,
+                       "updated_at": "2026-01-01T00:00:00Z", "created_at": "2026-01-01T00:00:00Z",
+                       "data": {"source": "manual", "sensitive": False,
                     "content": "garden", "permission_scope": "model_context", "type": "knowledge", "active": True, **extra}}
 
-        with patch("backend.eco.service.pages", rows):
+        async def read(*args):
+            return {"item": await anext(rows())}
+
+        with patch("backend.eco.service.pages", rows), patch("backend.eco.service.storage", read):
+            self.assertEqual(await related_memories(None, "owner", "garden", consent="true"), [])
             self.assertEqual(await related_memories(None, "owner", "garden", consent=True),
                              [{"id": "0", "content": "garden"}])
 

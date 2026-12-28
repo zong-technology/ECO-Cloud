@@ -11,6 +11,7 @@ from fastapi.responses import Response
 from backend.auth import Principal, admin, current_user
 from backend.common import ApiError, audit, control
 from .contracts import Chat, ChatResult, ModelChoice, ModelList, Options, Vision, VisionResult
+from .discovery import DiscoveredModels, DiscoveryRequest, discover
 from .gateway import FRAME_BYTES, MAX_FRAMES, MAX_IMAGE, activity, chat, prepare_image, vision
 from .management import registry, router as management
 from .trial import router as trials
@@ -32,6 +33,12 @@ def models(request: Request, user: Principal = Depends(current_user)):
     extra = request.app.state.trial.public() if user.role=="admin" else []
     return {"models":[p.public() for p in reg.profiles.values()]+extra,"default_model":reg.default(),
             "usage":reg.usage(None if user.role == "admin" else user.id)}
+
+
+@router.post("/api/v1/models/discover", response_model=DiscoveredModels)
+async def discover_models(body: DiscoveryRequest, request: Request, user: Principal = Depends(admin)):
+    async with activity(request):
+        return await discover(request, body.model)
 
 
 @router.put("/api/v1/models/default", response_model=ModelChoice)

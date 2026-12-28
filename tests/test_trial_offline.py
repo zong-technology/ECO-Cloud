@@ -310,3 +310,38 @@ class DeepSeekTrailer(Offline, unittest.IsolatedAsyncioTestCase):
         answer = await trial.exchange(self.key, item, time.monotonic(), emit)
         self.assertEqual((answer, chunks, self.requests), ("OK", ["OK"], 1))
         self.assertEqual((item.input_tokens, item.output_tokens), (39, 16))
+
+
+class UsageTypes(unittest.TestCase):
+    def setUp(self):
+        self.item = trial.Entry(
+            id="offline", actor="local", at="offline", model=A, kind="ordinary",
+            status="pending", input_bound=1, output_bound=1, reserved_micro_cny=1,
+        )
+        self.usage = dict(prompt_tokens=1, completion_tokens=1, total_tokens=2)
+
+    def test_metering_requires_exact_integers_and_never_partially_writes(self):
+        class DerivedInt(int):
+            pass
+
+        for field in (*self.usage, "reasoning_tokens"):
+            value = self.usage.get(field, 1)
+            for invalid in (float(value), str(value), DerivedInt(value), True, False, None):
+                with self.subTest(field=field, kind=type(invalid).__name__):
+                    usage = self.usage.copy()
+                    if field == "reasoning_tokens":
+                        usage["completion_tokens_details"] = {field: invalid}
+                    else:
+                        usage[field] = invalid
+                    with self.assertRaises(ApiError) as error:
+                        trial._record_usage(self.item, usage)
+                    self.assertEqual((error.exception.status, error.exception.code), (502, "TRIAL_USAGE"))
+                    self.assertIsNone(self.item.input_tokens)
+                    self.assertIsNone(self.item.output_tokens)
+
+    def test_exact_bounds_and_optional_reasoning_counts(self):
+        for details in ({}, {"reasoning_tokens": 0}, {"reasoning_tokens": 1}):
+            with self.subTest(details=details):
+                item = self.item.model_copy()
+                trial._record_usage(item, dict(self.usage, completion_tokens_details=details))
+                self.assertEqual((item.input_tokens, item.output_tokens), (1, 1))

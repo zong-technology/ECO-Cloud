@@ -4,6 +4,7 @@ import { ArrowRight, Check, ChevronDown, ChevronRight, CircuitBoard, Cloud, Eye,
 import { api, explain, type Product, type Session } from './api';
 import { Brand, ErrorLine, Figure, Loading } from './ui';
 import { locationRoute, nav, productTitle } from './navigation';
+import { version } from '../package.json';
 import './style.css';
 
 const Eco=lazy(()=>import('../eco-web/Eco'));
@@ -41,7 +42,7 @@ function Login({product,onLogin,go,theme,expired}:{product:Product;onLogin:(s:Se
   return <div className={'login '+product}>
     <header className="login-head"><Brand product={product}/><ThemeSwitch {...theme}/></header>
     <main className="login-frame"><section className={'login-scene scene-'+product}>
-      <div className="scene-top"><span className="trace-line"/><span>{product==='deskbox'?'DESKBOX ENGINEERING':product==='admin'?'ECO CLOUD ADMIN':'ECO PERSONAL ASSISTANT'}</span></div>
+      <div className="scene-top"><span className="trace-line"/><span>{product==='deskbox'?'DESKBOX ENGINEERING':product==='admin'?'AVEIA CLOUD ADMIN':'ECO PERSONAL ASSISTANT'}</span></div>
       {product==='eco'?<Figure/>:product==='admin'?<div className="server-emblem" aria-hidden="true"><Cloud/><i/><i/><i/></div>:null}
       <div className="scene-caption"><span className="rule"/><h1>{productTitle[product]}</h1><p>{desc}</p></div>
     </section><section className="signin"><div className="product-tabs" aria-label="选择产品">{(['eco','deskbox','admin'] as Product[]).map(k=><button key={k} onClick={()=>go(k,'home')} aria-pressed={product===k}>{k==='eco'?'ECO':k==='deskbox'?'DeskBox':'Admin'}</button>)}</div>
@@ -56,13 +57,13 @@ function Login({product,onLogin,go,theme,expired}:{product:Product;onLogin:(s:Se
       <label htmlFor="password">密码<span className="password"><input id="password" name="password" type={visible?'text':'password'} autoComplete="current-password" required maxLength={512}/><button type="button" className="icon-button" aria-label={visible?'隐藏密码':'显示密码'} onClick={()=>setVisible(!visible)}>{visible?<EyeOff size={18}/>:<Eye size={18}/>}</button></span></label>
       <ErrorLine text={error}/><button className="primary" disabled={busy}>{busy?'登录中':'登录'}<ArrowRight size={18}/></button></form>
       <p className="signin-note"><LockKeyhole size={14}/>会话凭据仅存于当前页面内存。</p>
-    </section></main><footer className="login-foot"><span>ECO Cloud</span><span>v1.0 · 候选版</span></footer></div>
+    </section></main><footer className="login-foot"><span>Aveia Cloud</span><span>v{version}</span></footer></div>
 }
 function App() {
   const [route,setRoute]=useState(locationRoute),[session,setSession]=useState<Session|null>(null),[expired,setExpired]=useState(''),[drawer,setDrawer]=useState(false),[switcher,setSwitcher]=useState(false);
   const theme=useTheme(),{product,page}=route;
   useEffect(()=>{const nav=()=>{setRoute(locationRoute());setDrawer(false);setSwitcher(false);};const expire=()=>{setExpired('会话已到期，请重新登录');setSession(null);};window.addEventListener('popstate',nav);window.addEventListener('hashchange',nav);window.addEventListener('eco:expired',expire);return()=>{window.removeEventListener('popstate',nav);window.removeEventListener('hashchange',nav);window.removeEventListener('eco:expired',expire);};},[]);
-  useEffect(()=>{document.title=(nav[product].find(([id])=>id===page)?.[1]??'首页')+' · '+productTitle[product];},[page,product]);
+  useEffect(()=>{document.title=(nav[product].find(([id])=>id===page)?.[1]??'首页')+' · '+productTitle[product]+(product==='admin'?'':' · Aveia Cloud');},[page,product]);
   function go(p:Product,section:string){
     const url='/'+p+(section==='home'?'':'#'+section);
     if(location.pathname+location.hash!==url)history.pushState(null,'',url);setRoute(locationRoute());setDrawer(false);setSwitcher(false);window.scrollTo(0,0);

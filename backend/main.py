@@ -39,7 +39,7 @@ def create_app(config: Config | None = None):
             await home_link.shutdown_home(app)
 
     app = FastAPI(
-        title="ECO Cloud",
+        title="Aveia Cloud",
         version=VERSION,
         lifespan=lifespan,
         docs_url=None,

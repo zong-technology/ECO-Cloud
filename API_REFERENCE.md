@@ -14,6 +14,19 @@
 
 浏览器 WSS 使用子协议 `eco.v1` 与 `bearer.<token>`。设备及节点可使用 Authorization 请求头。`/ws/v1/events` 支持 `{"type":"ping"}` 和业务状态事件。网关发布记录编号等元数据。其余 WebSocket 细节见设备与家庭节点文档。
 
+## 可选会话续期
+
+登录时可加布尔字段 `refreshable=true`，返回 `refresh_token` 和 `refresh_expires_in`（剩余秒数）。省略时保留旧响应。访问令牌最长 12 小时。续期上限从登录起算 30 天，两种令牌均到此截止。设备、节点和后台备份凭据不参与。
+
+`POST /api/v1/auth/refresh` 只接收 JSON 字段 `refresh_token`，可在访问令牌过期后使用。成功时用返回的整组凭据原子替换旧组，按当前角色重连 WebSocket。刷新值只用于此接口，应存入客户端受保护的凭据存储，禁止放入 URL、日志或 Bearer。登录与刷新共享每来源每分钟 24 次的限制。
+
+**同一登录只能串行刷新一次同一凭据。** 重用已消费的刷新值会撤销这次登录产生的全部后续凭据，返回 401 `INVALID_REFRESH`。响应丢失时重新登录，禁止自动重试刷新或重放模型请求。登出用当前访问令牌调用 `POST /api/v1/auth/logout`，仅撤销该次登录。禁用账户撤销所有会话，重新启用后需重新登录。轮换、重放撤销和登出后，旧 WebSocket 在下一帧或空闲巡检时复核，巡检间隔 3 秒。
+
+## 网关选路和发现
+
+- `POST /api/v1/eco/chat` 和 `/ws/v1/chat` 的 chat 消息可传 `difficulty`（`"auto"` 或整数 1–5）与 `authorized_models`，可加 `max_cost_micro_usd`。结果带 `route`。原有手动选择及备用逻辑保持独立。
+- 管理员通过 `POST /api/v1/models/discover` 指定已登记的 `model` 查询兼容供应商型号。返回的型号不自动加入授权清单。详见[网关配置与预算](AI_GATEWAY.md)。
+
 ## RC2 新增契约
 - 管理员 `GET /api/v1/models/config` 返回后台登记的模型、有效预算和 revision。提交 `PUT /api/v1/models/config` 需要 expected_revision、完整 profile、daily_micro_usd、monthly_micro_usd，新建必填 api_key。更新时省略 api_key 保留凭据。输入必须为 HTTPS 外部端点。重复编号、并发修改、原编号更换地址会被拒绝。详见 `packages/contracts/openapi-v1.json`。
 - 使用 `POST /api/v1/models/test` 测试文本，需管理员角色与明确授权，按配置计费。外部对话还要传 `authorized_models`。模型支持 function_calling 时，可在 `POST /api/v1/eco/chat` 或 WS chat 消息中设置 `propose_task=true`。结果中的 task_proposal 仅为候选。用户确认后用独立幂等键提交到生活任务。

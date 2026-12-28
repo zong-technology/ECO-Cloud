@@ -1,7 +1,7 @@
 """Independent append-only DeskBox vault. Never map client filenames onto NAS paths."""
 import base64
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import datetime
 import hashlib
 import os
 from pathlib import Path
@@ -12,6 +12,7 @@ import threading
 import time
 from urllib.parse import urlsplit
 
+from backend.clock import utc_now
 from .errors import StorageFault
 
 BLOCK = 256 * 1024
@@ -183,6 +184,6 @@ class Vault:
         require(actual.hexdigest()==row["sha"],"VAULT_HASH",422)
         cur=db.execute("""INSERT INTO versions(root,label,path,modified,size,sha,revision,saved,upload)
                         SELECT root,label,path,modified,size,sha,parent+1,?,upload FROM drafts WHERE upload=?""",
-                       (datetime.now(timezone.utc).isoformat(),upload))
+                       (utc_now().isoformat(),upload))
         db.execute("DELETE FROM drafts WHERE upload=?",(upload,))
         return dict(version=cur.lastrowid,sha=row["sha"])

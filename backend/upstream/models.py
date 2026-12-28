@@ -135,9 +135,10 @@ class OpenAICompatible:
                     if not urlsplit(endpoint).path.endswith(suffix):
                         endpoint += suffix
                     # Some compatible providers stream without supporting usage metadata.
-                    for attempt in range(2 if stream else 1):
+                    retry_options = stream and config.get("retry_stream_options", True)
+                    for attempt in range(2 if retry_options else 1):
                         async with client.stream("POST", endpoint, json=payload, headers=headers) as response:
-                            if response.status_code in {400, 422} and attempt == 0 and stream:
+                            if response.status_code in {400, 422} and attempt == 0 and retry_options:
                                 payload.pop("stream_options")
                                 continue
                             response.raise_for_status()

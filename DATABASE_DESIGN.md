@@ -4,7 +4,7 @@
 
 | 数据 | 部署位置 | 范围 |
 | --- | --- | --- |
-| 账户、哈希密码、设备、令牌摘要、配对、控制面审计 | 云端 `control.sqlite3` | 版本与 DDL 见 `database/migrations/control_001.sql` |
+| 账户、哈希密码、设备、令牌摘要、配对、控制面审计 | 云端 `control.sqlite3` | 基础表见 `database/migrations/control_001.sql`，可选续期见 `database/migrations/session_refresh_001.sql` |
 | ECO 业务记录 | 数据节点 `eco.sqlite3` 或 PostgreSQL `eco_data` | 生活任务、提醒、记忆、经同意保存的图片 |
 | DeskBox 业务记录 | 数据节点 `deskbox.sqlite3` 或 PostgreSQL `deskbox_data` | 项目、任务、事件、标签、仪表、验证记录、分析结果、文件和授权提议 |
 | 附件字节 | 数据节点 `files/` | 产品、用户目录以及服务器派生文件名 |
@@ -45,3 +45,7 @@ SQLite 写事务使用 BEGIN IMMEDIATE。PostgreSQL 按产品和用户获取事�
 SQLite 本地契约 5 项通过。使用隔离的 postgres:16.11-bookworm 实例复跑同一套可移植用例 4 项通过，覆盖并发幂等、授权条件、跨项目隔离、历史与删除、分块恢复、校验、文档续版及确定性分页。未来 Schema 的启动拒绝在 SQLite 上验证。未在用户已有 SQLite 或生产 Postgres 上执行自动迁移。可选 pgvector 与大量历史记录下的专用索引留作后续升级。
 
 RC2 在控制库 v1 中通过 device_telemetry_001.sql 幂等增加 light_devices。仅 lightweight 终端有记录，关联 devices.id，保留单条有时限的诊断请求和最近确认的状态。旧客户端的默认身份保持不变。控制库备份包含此表。后台模型配置独立于业务库，在实例 secrets/web/catalog.enc 保存密文，独立密钥 secrets/model_key 通过只读挂载提供。此目录只进入单独的加密配置备份。
+
+## 会话续期扩展
+
+控制库 v1 启动时幂等创建 `refresh_tokens`，不改变现有 `tokens` 格式。每次可续期登录分配独立 family。部分唯一索引限制每组仅一条未消费记录。刷新摘要与对应访问摘要独立于访问令牌清理，保留至该组撤销或到期后下次签发。轮换与重放撤销均在 SQLite 写事务内完成。控制库备份含认证状态，回滚、恢复旧快照前应在隔离副本中撤销用户会话并清空对应刷新记录，避免旧凭据恢复有效。旧程序不处理刷新记录。

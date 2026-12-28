@@ -9,23 +9,32 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Request, Security, WebSocket
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field, SecretStr, field_validator
+from pydantic import BaseModel, Field, SecretStr, StrictBool, field_validator
 
 from .common import ApiError, Config, Input, audit, control, now
 
 router = APIRouter(prefix="/api/v1")
 SESSION_TTL = 12 * 3600
+REFRESH_TTL = 30 * 86400
 DEVICE_TTL = 180 * 86400
 ROUNDS = 600_000
 user_bearer = HTTPBearer(auto_error=False, scheme_name="SessionToken")
 
 
-class Login(Input):
+class Credentials(Input):
     username: str = Field(min_length=1, max_length=80)
     password: SecretStr = Field(min_length=1, max_length=512)
 
 
-class NewUser(Login):
+class Login(Credentials):
+    refreshable: StrictBool = False
+
+
+class Refresh(Input):
+    refresh_token: SecretStr = Field(min_length=48, max_length=48)
+
+
+class NewUser(Credentials):
     role: Literal["admin", "member"] = "member"
 
     @field_validator("password")
@@ -56,6 +65,8 @@ class Session(BaseModel):
     access_token: str
     expires_in: int
     user: UserView
+    refresh_token: str | None = None
+    refresh_expires_in: int | None = None
 
 
 class DeviceInput(Input):
@@ -129,15 +140,44 @@ def create_user(config: Config, username, password, role="member"):
     return {"id": uid, "username": name, "role": role, "enabled": True}
 
 
-def issue(db, *, user_id=None, device_id=None):
-    ttl = SESSION_TTL if user_id else DEVICE_TTL
+def issue(db, *, user_id=None, device_id=None, clock=None, ttl=None):
+    if ttl is None:
+        ttl = SESSION_TTL if user_id else DEVICE_TTL
     token = secrets.token_urlsafe(36)
-    db.execute("DELETE FROM tokens WHERE expires<=?", (int(time.time()),))
+    clock = int(time.time()) if clock is None else clock
+    db.execute("DELETE FROM tokens WHERE expires<=?", (clock,))
+    db.execute("DELETE FROM refresh_tokens WHERE expires<=?", (clock,))
     db.execute(
         "INSERT INTO tokens VALUES(?,?,?,?)",
-        (digest(token), user_id, device_id, int(time.time()) + ttl),
+        (digest(token), user_id, device_id, clock + ttl),
     )
     return token
+
+
+def user_session(db, user, clock, *, family=None, deadline=None):
+    ttl = SESSION_TTL if deadline is None else min(SESSION_TTL, deadline - clock)
+    access = issue(db, user_id=user["id"], clock=clock, ttl=ttl)
+    result = {
+        "access_token": access,
+        "expires_in": ttl,
+        "user": {k: user[k] for k in ("id", "username", "role", "enabled")},
+    }
+    if deadline is not None:
+        refresh = secrets.token_urlsafe(36)
+        db.execute(
+            "INSERT INTO refresh_tokens(digest,family,user_id,access_digest,expires) VALUES(?,?,?,?,?)",
+            (digest(refresh), family or uuid4().hex, user["id"], digest(access), deadline),
+        )
+        result.update(refresh_token=refresh, refresh_expires_in=deadline - clock)
+    return result
+
+
+def revoke_family(db, family):
+    db.execute(
+        "DELETE FROM tokens WHERE digest IN (SELECT access_digest FROM refresh_tokens WHERE family=?)",
+        (family,),
+    )
+    db.execute("DELETE FROM refresh_tokens WHERE family=?", (family,))
 
 
 def bearer(headers):
@@ -220,7 +260,7 @@ def socket_protocol(ws):
     return "eco.v1" if "eco.v1" in ws.scope.get("subprotocols", []) else None
 
 
-@router.post("/auth", response_model=Session)
+@router.post("/auth", response_model=Session, response_model_exclude_none=True)
 def login(data: Login, request: Request):
     config = request.app.state.config
     with control(config) as db:
@@ -237,13 +277,43 @@ def login(data: Login, request: Request):
     ):
         raise ApiError(401, "BAD_LOGIN", "用户名或密码无效")
     with control(config, write=True) as db:
-        token = issue(db, user_id=user["id"])
+        # The account can be disabled or changed during password verification.
+        user = db.execute(
+            "SELECT * FROM users WHERE id=? AND password=? AND enabled=1", (user["id"], stored)
+        ).fetchone()
+        if not user:
+            raise ApiError(401, "BAD_LOGIN", "用户名或密码无效")
+        clock = int(time.time())
+        result = user_session(db, user, clock, deadline=clock + REFRESH_TTL if data.refreshable else None)
         audit(db, "session.created", user["id"], request_id=request.state.request_id)
-    return {
-        "access_token": token,
-        "expires_in": SESSION_TTL,
-        "user": {k: user[k] for k in ("id", "username", "role", "enabled")},
-    }
+    return result
+
+
+@router.post("/auth/refresh", response_model=Session)
+def refresh_session(data: Refresh, request: Request):
+    key = digest(data.refresh_token.get_secret_value())
+    result = None
+    with control(request.app.state.config, write=True) as db:
+        clock = int(time.time())
+        row = db.execute(
+            """SELECT r.family,r.expires,r.used,r.access_digest,u.id,u.username,u.role,u.enabled
+               FROM refresh_tokens r JOIN users u ON u.id=r.user_id
+               WHERE r.digest=? AND r.expires>? AND u.enabled=1""",
+            (key, clock),
+        ).fetchone()
+        if row and row["used"]:
+            revoke_family(db, row["family"])
+            audit(db, "session.reuse", row["id"], request_id=request.state.request_id, status=401)
+        elif row:
+            db.execute("UPDATE refresh_tokens SET used=1 WHERE digest=?", (key,))
+            db.execute("DELETE FROM tokens WHERE digest=?", (row["access_digest"],))
+            result = user_session(db, row, clock, family=row["family"], deadline=row["expires"])
+            audit(db, "session.refreshed", row["id"], request_id=request.state.request_id)
+    # A replay must commit the revocation and invalidate live sockets even on HTTP 401.
+    request.state.session_changed = row is not None
+    if result is None:
+        raise ApiError(401, "INVALID_REFRESH", "刷新凭据无效，请重新登录")
+    return result
 
 
 @router.post("/auth/logout")
@@ -251,9 +321,12 @@ def logout(
     request: Request, user: Principal = Depends(current_user)
 ) -> dict[str, bool]:
     with control(request.app.state.config, write=True) as db:
-        db.execute(
-            "DELETE FROM tokens WHERE digest=?", (digest(bearer(request.headers)),)
-        )
+        key = digest(bearer(request.headers))
+        row = db.execute("SELECT family FROM refresh_tokens WHERE access_digest=?", (key,)).fetchone()
+        if row:
+            revoke_family(db, row["family"])
+        else:
+            db.execute("DELETE FROM tokens WHERE digest=?", (key,))
         audit(db, "session.revoked", user.id)
     return {"revoked": True}
 
@@ -294,6 +367,7 @@ def change_user(
         ).rowcount:
             raise ApiError(404, "USER_MISSING", "未找到用户")
         if not data.enabled:
+            db.execute("DELETE FROM refresh_tokens WHERE user_id=?", (uid,))
             db.execute("DELETE FROM backup_workers WHERE owner=?", (uid,))
             db.execute(
                 "DELETE FROM tokens WHERE user_id=? OR device_id IN (SELECT id FROM devices WHERE owner_id=?)",

@@ -35,7 +35,7 @@ def build(release, output):
         raise SystemExit(cloud_main())
     raise SystemExit(main(open_browser=True))''')
     replace(win/"eco.iss","[Icons]",'''[Icons]
-Name: "{autoprograms}\\ECO Cloud"; Filename: "{app}\\ECO.exe"; Parameters: "--cloud"; WorkingDir: "{app}"; Check: not WizardNoIcons''')
+Name: "{autoprograms}\\Aveia Cloud"; Filename: "{app}\\ECO.exe"; Parameters: "--cloud"; WorkingDir: "{app}"; Check: not WizardNoIcons''')
     replace(win/"eco.iss","59A5BA7B-F670-43B9-85A0-76D59D68C3DF","C2E511D5-B816-4882-8050-F0B79D3FB844")
     replace(win/"eco.iss","DefaultDirName={localappdata}\\Programs\\ECO","DefaultDirName={localappdata}\\Programs\\ECO-Cloud-RC")
     replace(win/"eco.iss",r'Name: "{autoprograms}\ECO";',r'Name: "{autoprograms}\ECO 本机 RC";')
@@ -76,7 +76,7 @@ Name: "{autoprograms}\\ECO Cloud"; Filename: "{app}\\ECO.exe"; Parameters: "--cl
     mobile=desk/"mobile/DeskBoxMobile"
     ios=mobile/"DeskBoxMobile"
     replace(ios/"DeskBoxMobileApp.swift",'Section("AI 与语音")', '''Section("工程云端") {
-                    NavigationLink("ECO Cloud · 项目与任务") { CloudWorkspace(engineering: true) }
+                    NavigationLink("Aveia Cloud · 项目与任务") { CloudWorkspace(engineering: true) }
                     Text("使用独立云端工作区，不会上传本机档案。").font(.footnote)
                 }
                 Section("AI 与语音")''')
@@ -92,7 +92,7 @@ Name: "{autoprograms}\\ECO Cloud"; Filename: "{app}\\ECO.exe"; Parameters: "--cl
     pbx=pbx.replace('DeskBoxMobile','ECOPhone').replace('DeskBox Mobile','ECO').replace('com.deskbox.mobile','com.zongtechnology.ecophone')
     pbx=pbx.replace("INFOPLIST_FILE = Info.plist;","").replace("ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;","")
     pbx=pbx.replace("GENERATE_INFOPLIST_FILE = YES;",'GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_NSMicrophoneUsageDescription = "仅在主动录音后，经确认发送给云端语音服务。";')
-    pbx=pbx.replace("Discover and securely sync with your DeskBox workstation.","连接你指定的 ECO Cloud 服务器。")
+    pbx=pbx.replace("Discover and securely sync with your DeskBox workstation.","连接你指定的 Aveia Cloud 服务器。")
     if "BB000" in pbx or "DeskBox" in pbx:
         raise ValueError("ECO 独立目标仍引用 DeskBox")
     project=personal.parent/"ECOPhone.xcodeproj"

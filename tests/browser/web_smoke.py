@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import secrets
@@ -118,6 +119,10 @@ def browser_tests(address, password, evidence):
 
         try:
             p.goto(address+"/eco")
+            version = (ROOT / "VERSION").read_text().strip()
+            expect(p).to_have_title("首页 · ECO 生活助手 · Aveia Cloud")
+            expect(p.locator(".brand")).to_have_text("Aveia Cloud")
+            expect(p.locator(".login-foot span").last).to_have_text("v" + version)
             shot("login-desktop")
             login(p,address,password)
             expect(p.get_by_role("button",name="开始对话")).to_be_visible()
@@ -198,7 +203,9 @@ def browser_tests(address, password, evidence):
             passed("DeskBox 创建并读回真实项目")
             import runpy
             sdk = runpy.run_path(str(ROOT / "scripts/client-check.py"))
-            sdk["check"](address, "browser-operator", password)
+            # Playwright owns this thread's event loop. The sync SDK starts its own Runner.
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                pool.submit(sdk["check"], address, "browser-operator", password).result()
             with sdk["Client"](address) as client:
                 client.login("browser-operator",password)
                 projects=client.engineering_projects()["items"]
@@ -207,8 +214,14 @@ def browser_tests(address, password, evidence):
                 client.logout()
             passed("独立 SDK 会话读取 Web 创建的项目、流式对话和授权工程汇总")
             p.get_by_role("button",name="DeskBox 工程工作台",exact=True).click()
-            p.get_by_role("button",name="Cloud 运维管理",exact=True).click()
+            p.get_by_role("button",name="Aveia Cloud 运维管理",exact=True).click()
             expect(p.locator("main h1")).to_be_visible()
+            nav(p,"版本与迁移")
+            expect(p).to_have_title("版本与迁移 · Aveia Cloud 运维管理")
+            expect(p.get_by_text("运行中的 Aveia Cloud",exact=True)).to_be_visible()
+            expect(p.get_by_text(version,exact=True)).to_be_visible()
+            shot("admin-version")
+            passed("Aveia Cloud 页签、品牌与前后端版本")
             nav(p,"服务器指标")
             expect(p.locator("main h1")).to_be_visible()
             layout(p)

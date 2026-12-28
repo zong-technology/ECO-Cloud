@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "ECO Cloud",
+    "title": "Aveia Cloud",
     "version": "1.0.0-rc.2"
   },
   "paths": {
@@ -25,7 +25,45 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Session"
+                  "$ref": "#/components/schemas/Session-Output"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "summary": "Refresh Session",
+        "operationId": "refresh_session_api_v1_auth_refresh_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Refresh"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session-Output"
                 }
               }
             }
@@ -5855,7 +5893,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Settings"
+                  "$ref": "#/components/schemas/Settings-Output"
                 }
               }
             }
@@ -5890,7 +5928,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Settings"
+                  "$ref": "#/components/schemas/Settings-Output"
                 }
               }
             }
@@ -5927,6 +5965,52 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ModelList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ]
+      }
+    },
+    "/api/v1/models/discover": {
+      "post": {
+        "tags": [
+          "AI、语音与视觉"
+        ],
+        "summary": "Discover Models",
+        "operationId": "discover_models_api_v1_models_discover_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscoveryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscoveredModels"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -6771,6 +6855,36 @@
             "type": "array",
             "maxItems": 8,
             "title": "Fallback Models"
+          },
+          "difficulty": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "auto"
+              },
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difficulty"
+          },
+          "max_cost_micro_usd": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Cost Micro Usd"
           }
         },
         "additionalProperties": false,
@@ -6782,6 +6896,16 @@
       },
       "ChatResult": {
         "properties": {
+          "route": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RouteInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "task_proposal": {
             "anyOf": [
               {
@@ -7205,6 +7329,43 @@
           "power_stable"
         ],
         "title": "Diagnostic"
+      },
+      "DiscoveredModels": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$",
+            "title": "Source"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Models"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "models"
+        ],
+        "title": "DiscoveredModels"
+      },
+      "DiscoveryRequest": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$",
+            "title": "Model"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "model"
+        ],
+        "title": "DiscoveryRequest"
       },
       "Event": {
         "properties": {
@@ -7643,6 +7804,11 @@
             "format": "password",
             "title": "Password",
             "writeOnly": true
+          },
+          "refreshable": {
+            "type": "boolean",
+            "title": "Refreshable",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -7794,6 +7960,19 @@
             "minimum": 0.0,
             "title": "Rank",
             "default": 100
+          },
+          "difficulty_level": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difficulty Level"
           }
         },
         "additionalProperties": false,
@@ -7930,6 +8109,19 @@
             "minimum": 0.0,
             "title": "Rank",
             "default": 100
+          },
+          "difficulty_level": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difficulty Level"
           }
         },
         "additionalProperties": false,
@@ -9144,6 +9336,19 @@
           "enabled": {
             "type": "boolean",
             "title": "Enabled"
+          },
+          "difficulty_level": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difficulty Level"
           }
         },
         "type": "object",
@@ -9239,6 +9444,24 @@
           "status"
         ],
         "title": "Receipt"
+      },
+      "Refresh": {
+        "properties": {
+          "refresh_token": {
+            "type": "string",
+            "maxLength": 48,
+            "minLength": 48,
+            "format": "password",
+            "title": "Refresh Token",
+            "writeOnly": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "refresh_token"
+        ],
+        "title": "Refresh"
       },
       "Registry": {
         "properties": {
@@ -9422,6 +9645,38 @@
         ],
         "title": "Report"
       },
+      "RouteInfo": {
+        "properties": {
+          "difficulty": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Difficulty"
+          },
+          "model_level": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Model Level"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "reserved_micro_usd": {
+            "type": "integer",
+            "title": "Reserved Micro Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "difficulty",
+          "model_level",
+          "reason",
+          "reserved_micro_usd"
+        ],
+        "title": "RouteInfo"
+      },
       "Row": {
         "properties": {
           "id": {
@@ -9590,7 +9845,7 @@
         ],
         "title": "Row[TaskDoc]"
       },
-      "Session": {
+      "Session-Output": {
         "properties": {
           "access_token": {
             "type": "string",
@@ -9602,6 +9857,28 @@
           },
           "user": {
             "$ref": "#/components/schemas/UserView"
+          },
+          "refresh_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refresh Token"
+          },
+          "refresh_expires_in": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refresh Expires In"
           }
         },
         "type": "object",
@@ -9612,7 +9889,7 @@
         ],
         "title": "Session"
       },
-      "Settings": {
+      "Settings-Output": {
         "properties": {
           "revision": {
             "type": "integer",

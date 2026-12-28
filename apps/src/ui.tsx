@@ -5,7 +5,7 @@ import { explain, type Product } from './api';
 
 export function Brand({product='eco'}:{product?:Product}) {
   return <span className={'brand brand-'+product}>{product==='eco'?<img src="/assets/icon.svg" alt="" width="38" height="38"/>:product==='deskbox'?<span className="brand-icon"><Box/></span>:<span className="brand-icon"><ServerCog/></span>}
-    <span>{product==='eco'?'ECO':product==='deskbox'?'DeskBox':'ECO Cloud'} <small>{product==='eco'?'Cloud':product==='deskbox'?'Studio':'Admin'}</small></span></span>
+    <span>{product==='deskbox'?'DeskBox':'Aveia'} <small>{product==='deskbox'?'Studio':'Cloud'}</small></span></span>
 }
 export function Figure({phase='idle'}:{phase?:string}) {
   const root=useRef<HTMLElement>(null);

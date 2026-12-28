@@ -1,5 +1,5 @@
 [Unit]
-Description=ECO Cloud daily backup
+Description=Aveia Cloud daily backup
 [Timer]
 OnCalendar=daily
 Persistent=true

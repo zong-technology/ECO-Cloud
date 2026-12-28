@@ -4,19 +4,21 @@ import hashlib
 import heapq
 import json
 import re
+from datetime import datetime
 from urllib.parse import quote
-
-import httpx
 from uuid import uuid4
 
+import httpx
+from pydantic import ValidationError
+
 from backend.common import ApiError, publish
+from backend.storage import dispatch
 from backend.upstream.memory_text import normalized, terms
 from .memory_rules import current_notification, expired, protect_memory, sensitive_memory
-from .schemas import now
+from .schemas import MemoryDoc, Row, now
 
 
 async def storage(conn, owner, op, payload, key=None):
-    from backend.storage import dispatch
     return await dispatch(conn, owner, "eco", op, payload, key)
 
 
@@ -36,7 +38,9 @@ async def project_allowed(request, user, project_id, cache):
         if response.status_code in {403, 404}:
             cache[project_id] = False
         elif response.status_code == 200:
-            cache[project_id] = True
+            project = response.json()["item"]
+            cache[project_id] = (project["user_id"] == user.owner_id and project["id"] == project_id
+                                 and project["kind"] == "projects" and project["project_id"] is None)
         else:
             raise ApiError(response.status_code, "PROJECT_AUTH_UNAVAILABLE", "项目授权服务暂时不可用")
     return cache[project_id]
@@ -47,30 +51,61 @@ async def require_project(request, user, data):
         raise ApiError(403, "PROJECT_GRANT_REQUIRED", "关联这条工程记忆需要有效的项目读取授权")
 
 
-async def pages(conn, owner, kind, *, filters=None, newest=False, max_items=None):
+async def page_batches(conn, owner, kind, *, filters=None, newest=False, max_items=None):
     offset = 0
     while max_items is None or offset < max_items:
         count = min(24, max_items - offset) if max_items is not None else 24
         reply = await storage(conn, owner, "list", {"kind": kind, "limit": count, "offset": offset,
                               "filter": filters or {}, "order": "newest" if newest else "created"})
-        for row in reply["items"]:
-            yield row
+        yield reply["items"]
         offset += len(reply["items"])
         if not reply["items"] or offset >= reply["total"]:
             break
 
 
+async def pages(conn, owner, kind, **options):
+    async for batch in page_batches(conn, owner, kind, **options):
+        for row in batch:
+            yield row
+
+
+def owned_memory(row, owner):
+    """Check the v1 node reply before ranking, counting, exporting or sharing."""
+    if (not isinstance(row, dict) or row.get("user_id") != owner
+            or row.get("kind") != "memory" or row.get("project_id") is not None):
+        return False
+    try:
+        doc = Row[MemoryDoc].model_validate(row).data
+    except ValidationError:
+        return False
+    # Never infer a missing classification or parse a naive/epoch value as an authorization deadline.
+    if "type" not in row["data"] or doc.project_ref != row["data"].get("project_ref"):
+        return False
+    if doc.expires_at is not None:
+        try:
+            if datetime.fromisoformat(row["data"]["expires_at"]).tzinfo is None:
+                return False
+        except (TypeError, ValueError):
+            return False
+    return True
+
+
 async def visible_memories(request, user, *, kind=None, include_expired=False, newest=True):
-    reference = now()
-    grants = {}
-    async for row in pages(request, user.owner_id, "memory", filters={"type": kind} if kind else {}, newest=newest):
-        data = row["data"]
-        if not include_expired and expired(data, reference):
-            continue
-        project = data.get("project_ref")
-        if project and not await project_allowed(request, user, project, grants):
-            continue
-        yield row
+    filters = {"type": kind} if kind else {}
+    async for batch in page_batches(request, user.owner_id, "memory", filters=filters, newest=newest):
+        # Grants expire with this node page, including during a long export.
+        grants = {}
+        for row in batch:
+            if not owned_memory(row, user.owner_id):
+                continue
+            data = row["data"]
+            if kind and data["type"] != kind:
+                continue
+            project = data.get("project_ref")
+            if project and not await project_allowed(request, user, project, grants):
+                continue
+            if include_expired or not expired(data, now()):
+                yield row
 
 
 def query_weights(text):
@@ -90,6 +125,7 @@ def relevance(data, weights, phrase=None):
 async def search_memories(request, user, query, kind, include_expired, offset, limit):
     total = 0
     selected = []
+    projects = set()
     weights = query_weights(query)
     needle = normalized(query)
     if query.strip() and not needle:
@@ -112,43 +148,67 @@ async def search_memories(request, user, query, kind, include_expired, offset, l
             elif entry[:3] > selected[0][:3]:
                 heapq.heapreplace(selected, entry)
         total += 1
+        if project := row["data"].get("project_ref"):
+            projects.add(project)
+    # Counts also disclose matches. Discard the whole response if a contributing grant changed.
+    for project in projects:
+        if not await project_allowed(request, user, project, {}):
+            raise ApiError(403, "PROJECT_GRANT_REQUIRED", "项目读取授权已变化，请刷新记忆列表")
     if needle:
         selected = [entry[-1] for entry in sorted(selected, reverse=True)[offset:]]
     return {"items": selected, "total": total, "offset": offset, "limit": limit}
 
 
+def shareable_memory(row, owner):
+    if not owned_memory(row, owner):
+        return False
+    data = row["data"]
+    return (data["type"] != "project" and data.get("project_ref") is None
+            and data.get("permission_scope") == "model_context" and data.get("active") is True
+            and data.get("sensitive") is False and not sensitive_memory(data) and not expired(data, now()))
+
+
 async def related_memories(request_or_ws, user_id, query, *, consent=False, limit=4, byte_budget=1800):
     """Only pre-authorized records enter an explicitly opted-in turn; bounded context in UTF-8."""
-    if not consent or limit <= 0 or byte_budget <= 0:
+    if consent is not True or limit <= 0 or byte_budget <= 0:
         return []
     weights = query_weights(query[:3000])
     if not weights:
         return []
     ranked = []
-    reference = now()
     budget = min(byte_budget, 6000)
     filters = {"permission_scope": "model_context", "active": True}
     async for row in pages(request_or_ws, user_id, "memory", filters=filters, newest=True, max_items=1000):
-        data = row["data"]
-        if data.get("type") == "project" or data.get("project_ref") is not None or expired(data, reference):
+        if not shareable_memory(row, user_id):
             continue
-        if data.get("permission_scope") != "model_context" or data.get("active") is not True:
+        size = len(row["data"]["content"].encode())
+        if size > budget:
             continue
-        text = data["content"]
-        if sensitive_memory(data) or len(text.encode()) > budget:
-            continue
-        rank = relevance(data, weights)
+        rank = relevance(row["data"], weights)
         if rank[0] > 0:
-            ranked.append((rank, row["updated_at"], row["id"], text))
+            ranked.append((rank, row["updated_at"], row["id"], row["revision"], row["data"]["content"]))
     selected = []
-    for _, _, record_id, text in sorted(ranked, reverse=True):
+    # Re-read at most five candidates. A long scan can outlive a sharing decision.
+    for _, _, record_id, revision, text in sorted(ranked, reverse=True):
         size = len(text.encode())
         if size <= budget:
-            selected.append({"id": record_id, "content": text})
+            selected.append((record_id, revision, text))
             budget -= size
             if len(selected) >= min(limit, 5):
                 break
-    return selected
+    result = []
+    for record_id, revision, text in selected:
+        try:
+            reply = await storage(request_or_ws, user_id, "get", {"kind": "memory", "id": record_id})
+        except ApiError as exc:
+            if exc.status == 404:
+                continue
+            raise
+        row = reply.get("item")
+        if (shareable_memory(row, user_id) and row["id"] == record_id
+                and row["revision"] == revision and row["data"]["content"] == text):
+            result.append({"id": record_id, "content": text})
+    return result
 
 
 def memory_document(value, origin=None):

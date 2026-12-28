@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ECO Cloud 本地运维。实例、备份和已安装的版本分别管理。"""
+"""Aveia Cloud 本地运维。实例、备份和已安装的版本分别管理。"""
 import argparse
 import base64
 import contextlib
@@ -27,7 +27,7 @@ from backup_core import (OpsError, TIERS, digest, check_space, create_backup, en
                          payload_paths, private_write, replicate, restore_backup, retention,
                          safe_name, separate, verify_backup)
 from capacity import require as check_capacity
-from release import ROOT, git, snapshot, verify_release
+from release import ROOT, git, snapshot, sums, verify_release
 
 MODES = ("local", "cloud", "nas", "standalone")
 DEFAULT_INSTANCE = Path(os.environ.get("ECO_INSTANCE", Path.home() / ".local/share/eco-cloud"))
@@ -299,21 +299,63 @@ class Instance:
         record(self.root / "instance.json", self.state)
 
 
-def check_port(address, port):
+def published_ports(mode, settings):
+    """Host TCP bindings from compose.{mode}.yml. NAS only connects outbound."""
+    if mode == "nas":
+        return
+    bind = "127.0.0.1" if mode == "cloud" else settings.get("ECO_BIND", "127.0.0.1")
+    yield "ECO_PORT", bind, settings.get("ECO_PORT", "8780")
+    if mode == "cloud":
+        yield "ECO_HTTP_PORT", "0.0.0.0", settings.get("ECO_HTTP_PORT", "80")
+        yield "ECO_HTTPS_PORT", "0.0.0.0", settings.get("ECO_HTTPS_PORT", "443")
+
+
+def check_port(address, port, *, bind_only=False):
     if not 0 < port < 65536:
         raise OpsError("端口越界")
     with socket.socket(socket.AF_INET6 if ":" in address else socket.AF_INET) as sock:
         try:
-            if os.name == "posix":
+            if os.name == "posix" and not bind_only:
                 sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             sock.bind((address, port))
-            sock.listen(1)
+            if not bind_only:
+                sock.listen(1)
         except OSError as err:
             raise OpsError(f"配置端口 {port} 已占用或无权限") from err
 
 
-def load_release(instance_root, release, public_key, channel, version):
-    if release:
+def portable_sums(root):
+    return sums({item.relative_to(root).as_posix(): digest(item)
+                 for item in payload_paths(root) if item != root / "SHA256SUMS"})
+
+
+def verify_portable(root):
+    """Check the extracted source tree, including unexpected files. No signing key is implied."""
+    if (root / ".git").exists() or (root / "manifests/release.json").exists():
+        raise OpsError("便携包不能与 Git 工作区或签名发行包混用")
+    checks = portable_sums(root)
+    if checks != (root / "SHA256SUMS").read_bytes():
+        raise OpsError("便携包文件缺失、额外或哈希不符")
+    commit = (root / "SOURCE_COMMIT").read_text().strip()
+    if not re.fullmatch(r"[a-f0-9]{40}", commit):
+        raise OpsError("便携包源码指纹不合法")
+    manifest = json.loads((root / "manifests/deployment.json").read_bytes())
+    if not isinstance(manifest, dict) or manifest.get("release") != safe_version(root):
+        raise OpsError("部署版本与 VERSION 不一致")
+    for name in ("deploy.sh", "scripts/deploy.sh", "scripts/ecoctl"):
+        if not os.access(root / name, os.X_OK):
+            raise OpsError(f"{name} 缺少执行权限")
+    return commit, checks
+
+
+def load_release(instance_root, release, public_key, channel, version, *, portable=False):
+    if portable:
+        if release or public_key:
+            raise OpsError("便携包不能使用签名发行参数")
+        separate(instance_root, ROOT)
+        commit, checks = verify_portable(ROOT)
+        source = ROOT
+    elif release:
         if not public_key:
             raise OpsError("安装已发布包须提供独立来源的发布公钥")
         manifest = verify_release(release, public_key)
@@ -334,7 +376,11 @@ def load_release(instance_root, release, public_key, channel, version):
         tree.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         temp = Path(tempfile.mkdtemp(prefix=".install-", dir=tree.parent))
         try:
-            if source:
+            if portable:
+                shutil.copytree(source, temp / "tree", symlinks=True)
+                if verify_portable(temp / "tree") != (commit, checks):
+                    raise OpsError("安装时便携包源码发生变化")
+            elif source:
                 shutil.copytree(source, temp / "tree")
                 for item, digest_ in manifest["files"].items():
                     if item.startswith("source/ECO-Cloud/"):
@@ -436,7 +482,8 @@ def install(args):
     stage = Path(tempfile.mkdtemp(prefix=".eco-install-", dir=root.parent))
     try:
         root.mkdir(mode=0o700, exist_ok=True)
-        source = load_release(stage, args.release, args.public_key, args.channel, args.version)
+        source = load_release(stage, args.release, args.public_key, args.channel, args.version,
+                              portable=args.portable)
         tree = Path(source["code"])
         if (tree/"scripts/ecoctl").is_file():
             shutil.copy2(tree/"scripts/ecoctl",stage/"ecoctl")
@@ -473,11 +520,8 @@ def install(args):
         for dir_name in (prepared["data"], prepared["pg"]):
             Path(dir_name).mkdir(mode=0o700, parents=True)
         staged = Instance(stage, prepared)
-        if staged.mode != "nas":
-            check_port(staged.settings.get("ECO_BIND", "127.0.0.1"), staged.port)
-        if staged.mode == "cloud":
-            for key, port in (("ECO_HTTP_PORT", 80), ("ECO_HTTPS_PORT", 443)):
-                check_port("0.0.0.0", int(staged.settings.get(key, port)))
+        for _, address, port in published_ports(staged.mode, staged.settings):
+            check_port(address, int(port))
         check_space(stage, 1024 * 1024)
         prepare_image(staged, args.release, args.offline)
         if not staged.native:
@@ -751,6 +795,7 @@ def main():
         if name == "uninstall":
             p.add_argument("--confirm", action="store_true")
         if name == "install":
+            p.add_argument("--portable", action="store_true", help="从已核对的便携源码包安装")
             p.add_argument("--mode", choices=MODES, default="local")
             p.add_argument("--engine", choices=["docker", "native"], default="docker")
             p.add_argument("--env-file", type=Path)

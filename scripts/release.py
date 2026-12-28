@@ -30,13 +30,21 @@ def git(repo, *args):
 
 def source_allowed(name):
     path = safe_name(name)
-    skip = {".git", ".venv", "node_modules", "__pycache__", ".pytest_cache", "obj", "bin"}
+    skip = {".git", ".venv", "node_modules", "__pycache__", ".pytest_cache", "obj", "bin",
+            ".ruff_cache", ".mypy_cache", "htmlcov", "test-results"}
     if any(p.lower() in skip for p in path.parts):
         return False
-    if path.name.startswith(".env") and not path.name.endswith(".example"):
+    filename = path.name.lower()
+    if filename == ".coverage" or filename.startswith(".coverage."):
+        return False
+    if filename.endswith(("-wal", "-shm", "-journal")):
+        if filename.rsplit("-", 1)[0].endswith((".sqlite", ".sqlite3", ".db")):
+            return False
+    if filename.startswith(".env") and not filename.endswith(".example"):
         return False
     return path.suffix.lower() not in {".db", ".sqlite", ".sqlite3", ".pem", ".pfx", ".p12", ".key",
-                                        ".zip", ".exe", ".msi", ".dmp", ".bak", ".pyc", ".tgz", ".ipa"}
+                                        ".zip", ".exe", ".msi", ".dmp", ".bak", ".pyc", ".tgz", ".ipa",
+                                        ".whl", ".pyo", ".pdb", ".tar", ".gz", ".7z", ".rar"}
 
 
 def snapshot(repo, ref, destination):

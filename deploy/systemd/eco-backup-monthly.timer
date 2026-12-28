@@ -1,5 +1,5 @@
 [Unit]
-Description=ECO Cloud monthly backup
+Description=Aveia Cloud monthly backup
 [Timer]
 OnCalendar=monthly
 Persistent=true

@@ -13,9 +13,10 @@ from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 
 from backend.auth import create_user
-from backend.common import Config
+from backend.common import ApiError, Config
 from backend.main import create_app
 from backend.intelligence.registry import Catalog, Registry
+from backend.intelligence.management import ManagedCatalog, Vault
 
 CONFIG = "/api/v1/models/config"
 
@@ -84,6 +85,78 @@ class AdminTests(unittest.TestCase):
                 json={"model":"test-web","authorized_models":["test-web"]})
             self.assertEqual(res.status_code,502)
             self.assertNotIn(self.secret,res.text)
+
+    def test_invalid_base_url_never_saved_or_echoed(self):
+        for url in ("https://example.org/\x01v1", "https://@example.org/v1",
+                    "https://example.org/v1?", "https://example.org/v1#",
+                    "https://[fe80::1%25eth0]/v1", "https://example.org:/v1"):
+            change = self.change | {"profile": self.profile | {"base_url": url}}
+            res = self.client.put(CONFIG, headers=self.admin, json=change)
+            self.assertEqual(res.status_code, 422, url)
+            self.assertFalse(self.secret in res.text)
+        self.assertFalse((self.root / "catalog.enc").exists())
+
+    def test_legacy_bad_endpoint_does_not_break_catalog_or_release_key(self):
+        vault = Vault()
+        entries = [self.profile | {"base_url": "https://example.org/\x01v1"},
+                   self.profile | {"id": "alias", "base_url": "https://api.ccmax.lol./v1"}]
+        vault.save(ManagedCatalog(models=entries), {entry["id"]: self.secret for entry in entries})
+        del self.app.state.ai_registry  # Simulate startup with a pre-existing encrypted catalog.
+        self.assertEqual(self.client.get(CONFIG, headers=self.admin).status_code, 200)
+        reg = self.app.state.ai_registry
+        for model, code in (("test-web", "MODEL_URL"), ("alias", "TRIAL_REQUIRED")):
+            with self.subTest(model=model):
+                with self.assertRaises(ApiError) as err:
+                    reg.profiles[model].key()
+                self.assertEqual(err.exception.code, code)
+        self.assertEqual(reg.usage()["calls"], 0)
+
+    def test_trial_hostname_root_dot_stays_reserved(self):
+        self.profile["base_url"] = "https://API.CCMAX.LOL./v1"
+        res = self.client.put(CONFIG, headers=self.admin, json=self.change)
+        self.assertEqual(res.status_code, 422)
+        self.assertEqual(res.json()["code"], "TRIAL_REQUIRED")
+        self.assertFalse((self.root / "catalog.enc").exists())
+
+    def probe(self):
+        return self.client.post("/api/v1/models/test", headers=self.admin,
+                                json={"model": "test-web", "authorized_models": ["test-web"]})
+
+    def test_mixed_dns_and_site_local_never_connect(self):
+        self.assertEqual(self.client.put(CONFIG, headers=self.admin, json=self.change).status_code, 200)
+        with patch("asyncio.BaseEventLoop.getaddrinfo") as resolve, \
+             patch("httpx.AsyncHTTPTransport.handle_async_request", return_value=httpx.Response(503)) as send:
+            for addresses in ([], ["fec0::1"], ["8.8.8.8", "fec0::1"],
+                              ["8.8.8.8", "10.0.0.1"], ["::ffff:127.0.0.1"], ["169.254.169.254"]):
+                with self.subTest(addresses=addresses):
+                    send.reset_mock()
+                    resolve.return_value = [(0, 0, 0, "", (address, 443)) for address in addresses]
+                    self.assertEqual(self.probe().status_code, 502)
+                    self.assertEqual(send.await_count, 0)
+
+    def test_pinned_request_redacts_provider_errors_and_timeout(self):
+        self.assertEqual(self.client.put(CONFIG, headers=self.admin, json=self.change).status_code, 200)
+        address = "8.8.8.8"
+        results = [
+            (httpx.Response(401, text=self.secret, extensions={"reason_phrase": self.secret.encode()}),
+             502, "MODEL_FAILURE"),
+            (httpx.ReadTimeout(self.secret), 504, "MODEL_TIMEOUT"),
+        ]
+        with patch("asyncio.BaseEventLoop.getaddrinfo", return_value=[(0, 0, 0, "", (address, 443))]), \
+             patch("httpx.AsyncHTTPTransport.handle_async_request") as send:
+            for result, status, code in results:
+                with self.subTest(status=status), self.assertLogs(level="INFO") as logs:
+                    send.side_effect = [result]
+                    res = self.probe()
+                    self.assertEqual((res.status_code, res.json()["code"]), (status, code))
+                    req = send.await_args.args[0]
+                    self.assertEqual(req.url.host, address)
+                    self.assertEqual(req.headers["host"], "example.org")
+                    self.assertEqual(req.extensions["sni_hostname"], "example.org")
+                    self.assertTrue(req.headers["authorization"] == "Bearer " + self.secret)
+                    self.assertFalse(self.secret in res.text)
+                    self.assertFalse(any(self.secret in line for line in logs.output))
+        self.assertEqual(send.await_count, len(results))
 
     def test_tool_is_proposal_only(self):
         self.profile["capabilities"]=["text","function_calling"]

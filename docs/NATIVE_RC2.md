@@ -1,4 +1,4 @@
-# ECO Cloud RC2-native.1 安装、配置和现场验收
+# Aveia Cloud RC2-native.1 安装、配置和现场验收
 
 **候选构建，采购门槛未通过。** 本轮基于 RC2-health.1 的 f17daf69eba9。服务器应用版本仍为 1.0.0-rc.2，协议 1.0，控制库、业务库格式仍为 1。客户端与安装工具按 native.1 区分。两版 tar.gz 同名，请分别存放，按签名清单、源码提交和压缩包摘要核对。本文件优先于旧版快照中的安装说明。
 
@@ -73,7 +73,7 @@ py -3.12 -m venv .venv
 ```
 
 2. 填 HTTPS 来源、用户名与密码。对话页先选 local-test。试用外部模型时逐次确认，待办提议需再确认一次。生活任务、长期记忆页点刷新、新增或完成，换到 iPhone 登录同一账号后刷新核对。
-3. 生成安装版需 PowerShell 7、Inno Setup 6、已激活同一 Python 环境，安装 requirements-build.txt 后运行 `pwsh -File packaging/windows/build.ps1`。启动「ECO Cloud」快捷方式或 `ECO.exe --cloud`。原本机入口单独保留。
+3. 生成安装版需 PowerShell 7、Inno Setup 6、已激活同一 Python 环境，安装 requirements-build.txt 后运行 `pwsh -File packaging/windows/build.ps1`。启动「Aveia Cloud」快捷方式或 `ECO.exe --cloud`。原本机入口单独保留。
 
 ### Windows DeskBox
 
@@ -89,7 +89,7 @@ xcodebuild -project DeskBox/mobile/DeskBoxMobile/DeskBoxMobile.xcodeproj -target
 ```
 
 - ECO 直接登录，刷新个人任务与记忆，完成一条 Windows 创建的任务。
-- DeskBox 顶部网络图标 → 连接设置 → 工程云端 → ECO Cloud · 项目与任务。登录后选择 Windows 已建立的项目，刷新任务，新增或完成一条，再回到 Windows 刷新确认。旧桌面中继设置独立。
+- DeskBox 顶部网络图标 → 连接设置 → 工程云端 → Aveia Cloud · 项目与任务。登录后选择 Windows 已建立的项目，刷新任务，新增或完成一条，再回到 Windows 刷新确认。旧桌面中继设置独立。
 - 两端在「对话」选择流式模型，核对分片和最终回执。「进入语音对话」分别选识别、文字、合成模型。明确点开始录音，授权麦克风，25 秒自动截止或手动停止，确认后才会上传。支持取消、退后台停止和清理。按 16 kHz 单声道 16 位分帧，播放采样率以服务端协商为准。录音临时文件存在于应用沙盒，异常强退时系统可能稍后才清理。
 - 两端只保存地址，重新打开工作区需登录。人工刷新当前列表，未实现本机历史库双向合并、长列表全量同步或后台常驻推送。写入中断时先刷新，冲突由用户重新核对。Swift 的 WSS 仅在 ready 前短暂断线时重试一次，提交后不得盲目重发。
 

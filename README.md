@@ -1,11 +1,20 @@
-# ECO Cloud V1.0 RC2
+# Aveia Cloud
 
-**RC2-native.1 候选，未通过生产验收。** [安装与各端配置](docs/NATIVE_RC2.md) · [实测与阻塞](docs/NATIVE_ACCEPTANCE.md)。保留 health.1 部署记录。应用镜像构建输入相同，新增预检、原生端和现场工具。
+应用版本 `1.0.0-rc.2`（候选版，见 [VERSION](VERSION)）。仓库名为 `Aveia-Cloud`。
 
+**尚未通过生产验收。** 旧版 RC2-native.1 的 [安装与各端配置](docs/NATIVE_RC2.md) · [实测与阻塞](docs/NATIVE_ACCEPTANCE.md)。更早的 health.1 [安装说明](docs/RC2_QUICKSTART.md)与[验收矩阵](docs/ACCEPTANCE_RC2.md)仅供核对旧包。
 
-新机首装请先读 [中文安装与多端接入](docs/RC2_QUICKSTART.md)，逐项状态见 [验收矩阵](docs/ACCEPTANCE_RC2.md)。
+## 2026-12-28 · P0 交付状态
 
-ECO 生活助手、DeskBox 工程工作台和独立 Cloud 管理台。单机使用 SQLite。Cloud + NAS 模式由家庭节点向网关发起认证 WSS，业务数据库和附件留在该节点。Python、前端、共享契约、ESP32 工程和 .NET 离线解析器可独立复建。
+**Linux x86_64 便携源码包已产出，未签名、未部署。** Aveia Cloud（原 ECO-Cloud）从锁定头 `a969617` 到代码头 `10b4422`，交接头 `3ca0306` 单列打包 workflow。Linux 191/191 通过，综合覆盖率 84.78%（backend 与 home_node）。Docker 调度使用模拟，托管 CI 未触发，公网、NAS 和客户端实机验收 BLOCKED。[证据、待推队列与下一步](docs/PROJECT_STATE.md)
+
+系统提供 Aveia（原 ECO）生活助手、DeskBox 工程工作台和独立的 Aveia Cloud 管理台。单机使用 SQLite。Cloud + NAS 模式由家庭节点向网关发起认证 WSS，业务数据库和附件留在该节点。Python、前端、共享契约、ESP32 工程和 .NET 离线解析器可独立复建。
+
+## 便携源码包
+
+从本地交付目录取用 `aveia-cloud-1.0.0-rc.2.tar.gz` 和同名 `.sha256` 文件。先从可信渠道核对归档摘要，再按[便携包安装说明](DEPLOYMENT.md#便携源码包)解包，运行 `./deploy.sh --help` 或 `./deploy.sh --mode standalone --dry-run`。含自检的新包可用 `./deploy.sh --check host --mode standalone --instance "$HOME/aveia-cloud-lab"` 核对目录和端口，详见[安装前自检](DEPLOYMENT.md#新实例安装前自检)。包内包含源码和已构建的 Web 界面。首次构建容器通常需要联网。此候选包未签名，仅供独立测试，原签名包继续使用原验签入口。
+
+在 Git 工作树根目录执行 `python3.12 -B scripts/package_cloud.py --output artifacts` 可从当前提交重建。打包只读取 Git 中的内容，修改前端后请先重建并提交 `apps/dist`。同名文件会阻止打包，请使用空输出目录。
 
 ## 本地启动
 
@@ -22,7 +31,7 @@ npm --prefix apps run build
 
 浏览器打开 `http://127.0.0.1:8780/eco`，同一服务提供 `/deskbox` 与 `/admin`。空数据来自实际数据库。模型默认使用明确标记的本机协议测试。工程文件上传、分析、审批和下载使用真实服务。运行 `dotnet build local-agent/DeskBox.Reader.csproj -c Release` 安装本地分析器。
 
-新云服务器可在解包目录运行 `sudo ./deploy.sh --bootstrap --public-key /安全位置/candidate-public.pem`。有现成 Docker 和验签依赖时省略 `--bootstrap`。 [服务器安装与模型配置](DEPLOYMENT.md)
+使用原签名发行包时，可在解包目录运行 `sudo ./deploy.sh --bootstrap --public-key /安全位置/candidate-public.pem`。有现成 Docker 和验签依赖时省略 `--bootstrap`。 [服务器安装与模型配置](DEPLOYMENT.md)
 
 ## 阅读顺序
 

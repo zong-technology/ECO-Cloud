@@ -118,6 +118,54 @@ class IntelligenceTests(unittest.TestCase):
         self.assertEqual(fresh.usage()["charged_micro_usd"],5)
         self.assertEqual(self.http_chat(model="fixture",authorized_models=["fixture"]).status_code,429)
 
+    def test_memory_consent_must_be_boolean_for_http_and_voice(self):
+        for invalid in ("true", "yes", 1):
+            with self.subTest(value=invalid):
+                self.assertEqual(self.http_chat(share_memory=invalid).status_code, 422)
+        with self.client.websocket_connect("/ws/v1/voice", headers=self.headers) as ws:
+            self.assertEqual(ws.receive_json()["type"], "ready")
+            for field in ("share_memory", "share_session"):
+                ws.send_json({"type": "start", field: "true"})
+                self.assertEqual(ws.receive_json().get("code"), "INVALID_INPUT")
+
+    def test_authorized_memory_only_this_turn_and_rechecked_on_fallback(self):
+        self.catalog([profile("primary"), profile("backup")])
+        uri = "/api/v1/eco/memory"
+
+        def save(label, **fields):
+            data = {"content": "garden " + label, "confirmed": True, "permission_scope": "model_context", **fields}
+            return self.client.post(uri, headers=self.headers, json=data).json()["item"]
+
+        allowed = save("allowed")
+        save("private", permission_scope="private")
+        save("sensitive", tags=["病历"])
+        save("expired", expires_at="2000-01-01T05:30:00+05:30")
+        save("inactive", active=False)
+        seen = []
+
+        async def fake(req):
+            body = json.loads(req.content)
+            seen.append(body["messages"][0]["content"])
+            if body["model"] == "primary":
+                result = await asyncio.to_thread(self.client.patch, uri + "/" + allowed["id"], headers=self.headers,
+                                                 json={"revision": 1, "permission_scope": "private"})
+                self.assertEqual(result.status_code, 200)
+                return httpx.Response(503)
+            delta = {"choices": [{"delta": {"content": "ok"}}]}
+            return httpx.Response(200, text="data: " + json.dumps(delta) + "\n\ndata: [DONE]\n\n")
+
+        self.app.state.ai_transport = httpx.MockTransport(fake)
+        options = {"text": "garden", "authorized_models": ["primary", "backup"]}
+        self.assertEqual(self.http_chat(**options, model="backup").status_code, 200)
+        self.assertEqual(self.http_chat(**options, model="primary", share_memory=True,
+                                        fallback_models=["backup"]).status_code, 200)
+        self.assertEqual(len(seen), 3)
+        self.assertNotIn("garden", seen[0])
+        self.assertIn("garden allowed", seen[1])
+        for label in ("private", "sensitive", "expired", "inactive"):
+            self.assertNotIn("garden " + label, seen[1])
+        self.assertNotIn("garden", seen[2])
+
     def test_memory_unavailable_continues_without_claim(self):
         async def offline(*args,**kwargs):
             raise ApiError(503,"NODE_OFFLINE","离线")
@@ -263,3 +311,36 @@ class IntelligenceTests(unittest.TestCase):
         items = self.client.get("/api/v1/devices",headers=self.headers).json()["items"]
         self.assertEqual(items[0]["firmware"],"simulator-1.0")
         self.assertIsNotNone(items[0]["last_seen"])
+
+
+class TurnPrivacyTests(unittest.IsolatedAsyncioTestCase):
+    async def test_voice_history_does_not_replay_memory_derived_answers(self):
+        from unittest.mock import AsyncMock, Mock
+
+        from backend.intelligence.contracts import SpeechStart
+        from backend.intelligence.sockets import Session
+
+        session = Session(None, "voice", None)
+        session.event = AsyncMock()
+        session.output = AsyncMock()
+        session.respond = AsyncMock(return_value={"text": "one turn only"})
+        with patch("backend.intelligence.sockets.transcribe", return_value="garden"):
+            session.who = Mock(owner_id="owner")
+            for share in (True, False):
+                session.capture = Mock(frames=1)
+                await session.speech_turn(SpeechStart(share_memory=share, share_session=True), Mock(), Mock())
+                self.assertEqual(session.respond.call_args.kwargs["history"], [])
+            self.assertEqual(len(session.history), 2)
+
+    async def test_memory_requires_matching_user_principal(self):
+        from types import SimpleNamespace
+
+        from backend.intelligence.contracts import Chat
+        from backend.intelligence.gateway import context
+
+        for kind, owner in (("user", "other"), ("device", "owner")):
+            who = SimpleNamespace(kind=kind, owner_id=owner, scopes={"eco"})
+            conn = SimpleNamespace(state=SimpleNamespace(principal=who))
+            with self.assertRaises(ApiError) as error:
+                await context(conn, "owner", Chat(text="garden", share_memory=True), (), 8192)
+            self.assertEqual(error.exception.status, 403)

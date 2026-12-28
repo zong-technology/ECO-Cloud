@@ -1,4 +1,4 @@
-"""Official ECO Cloud v1 client. Credentials are sent only to the configured origin."""
+"""Official Aveia Cloud v1 client. Credentials are sent only to the configured origin."""
 import ipaddress
 import re
 from urllib.parse import urlsplit

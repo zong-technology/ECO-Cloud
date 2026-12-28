@@ -3,8 +3,8 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from datetime import UTC, datetime
 
+from backend.clock import utc_now
 from .errors import StorageFault
 
 
@@ -36,7 +36,7 @@ def integer(value, low, high):
 
 
 def now():
-    return datetime.now(UTC).isoformat(timespec="microseconds")
+    return utc_now().isoformat(timespec="microseconds")
 
 
 def encode(data):

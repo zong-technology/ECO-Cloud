@@ -1,6 +1,57 @@
-# 安装与本地启动
+# Aveia Cloud 安装与本地启动
 
 发行版本见 VERSION。容器使用 Docker 与 Compose v2.24+。应用镜像自带 Python 3.12。宿主的一键入口使用系统 Python 和签名校验库，可用 `--bootstrap` 在支持的新系统上安装依赖。默认每套安装生成随机项目名与私有实例目录。业务数据、密钥、版本和备份分别放在 data、secrets、revisions 和 backups。
+
+## 便携源码包
+
+适用于独立测试的 Linux x86_64 新实例。请准备 Python 3.11+、GNU coreutils、tar、Docker BuildKit 和 Compose v2.24+。随包提供 Web 构建产物，服务器无需 Git 或 Node.js。容器镜像和 Python 轮包需从网络构建或预先准备。此包未签名，SHA-256 用于检查内容完整性。请先从可信渠道独立核对归档摘要，勿将此包用于签名升级。
+
+把归档和 `.sha256` 放在同一私有空目录。下列命令验证归档及解包文件，预览不会安装依赖、启动服务或创建实例。
+
+```sh
+set -eu
+name=aveia-cloud-1.0.0-rc.2
+sha256sum -c "$name.tar.gz.sha256"
+mkdir unpack
+tar --no-same-owner -xzf "$name.tar.gz" -C unpack
+cd "unpack/$name"
+sha256sum --quiet --strict -c SHA256SUMS
+cat SOURCE_COMMIT
+./deploy.sh --help
+./deploy.sh --mode standalone --dry-run
+```
+
+### 新实例安装前自检
+
+在解包根目录以预定安装账户运行。确认本包的 `./deploy.sh --help` 列出 `--check`，旧版同名归档不含此功能。实例应在源码树之外。以下两次调用都不会创建实例、安装依赖、拉取镜像或启动服务。
+
+```sh
+instance="$HOME/aveia-cloud-lab"
+./deploy.sh --check host --mode standalone --instance "$instance"
+./deploy.sh --check --mode standalone --instance "$instance"
+```
+
+- `--check host` 只检查主机和包，不执行 Docker 命令。检查 Linux x86_64、Python 3.11+、完整文件清单、源码提交格式、VERSION 与部署清单、入口执行权限。目标应为新路径或当前用户所有的 0700 空目录，不含链接和 `..`。检查最近已存在上级目录的写入及进入权限。暂存和目标须同文件系统。
+- `--check` 默认选择 `full`。在有效目录上另核对本机 Docker Unix socket、服务访问权限、按文件系统合计的预计可用字节与 inode、Compose v2.24+。按需要展开镜像估算容量。缺少 Docker 会返回失败。容量不足可用 `python3 -B scripts/capacity.py --mode standalone --instance "$instance"` 查看各卷。自检不清理磁盘。
+- 使用安装时相同的模式和配置。单机检查环回 API，cloud 另检查 HTTP 和 HTTPS 的 IPv4 通配地址。仅短暂绑定 TCP 端口，随即释放，不监听或外连。NAS 无发布端口。可用 `--env-file` 指定包外普通文件（最多 256 KiB），宿主环境中的端口和绑定变量请在配置里写明或取消。NAS 可传 `--node-token-file` 检查私有文件权限和格式，不回显令牌。省略时不检查令牌。
+- 自检不询问配置。云端需提供域名和邮箱，NAS 需提供节点地址。进入自检后输出 JSON，`ok` 表示所选 `scope` 中的检查全部通过，退出码为 0。失败时查看 `checks` 内的 `error`，修复后重跑。外层校验单失败或参数错误可能在 JSON 之前退出，任何非零退出码都应停止。不要与 `--dry-run` 混用。`--bootstrap` 在自检时不会执行。
+
+```sh
+./deploy.sh --check host --mode cloud --domain cloud.example.org --tls-email ops@example.org --instance "$instance"
+./deploy.sh --check host --mode nas --node-url wss://cloud.example.org/ws/v1/home-node --instance "$instance"
+```
+
+检查结果只反映执行时的账户、权限和端口状态。镜像可用性、实际容器写入、域名解析、TLS、配对、健康及性能仍需另验。自检不预留资源，也不验证签名。
+
+### 在独立测试环境安装
+
+确认目标为新的测试实例并核对端口后，可在解包根目录运行一键安装。示例只监听本机环回。
+
+```sh
+./deploy.sh --mode standalone --instance "$instance"
+```
+
+请为每次测试选择独立目录，默认实例路径仍为 `/opt/eco-cloud`。仅在已授权安装系统依赖的新机上加 `--bootstrap`。向导会复核文件清单，按 `SOURCE_COMMIT` 保存源码快照，构建或复用对应镜像，启动并检查健康。配置文件放在解包目录外，避免清单出现额外文件。该入口不接收 `--release` 或 `--public-key`。需要签名验证或升级时请使用配套的原签名发行包。
 
 ## 将签名包部署到新服务器
 

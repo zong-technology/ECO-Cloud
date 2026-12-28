@@ -18,3 +18,14 @@ release/
 *.key
 .coverage
 test-results/
+
+.ruff_cache/
+.mypy_cache/
+.coverage.*
+htmlcov/
+*.whl
+*.db-wal
+*.db-shm
+*.db-journal
+
+/artifacts/

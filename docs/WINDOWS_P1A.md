@@ -1,4 +1,4 @@
-# ECO Cloud P1-A · Windows 安装、接入与回滚
+# Aveia Cloud P1-A · Windows 安装、接入与回滚
 
 **P1-A Auto** 后台备份请先读 [无人值守配置与验收](UNATTENDED.md)。仅保存计划仍为窗口模式。
 

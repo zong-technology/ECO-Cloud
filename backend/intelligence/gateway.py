@@ -15,12 +15,16 @@ from uuid import uuid4
 import httpx
 from PIL import Image, ImageOps, UnidentifiedImageError
 
+from backend.auth import lookup, socket_token
 from backend.common import ApiError
+from backend.eco import service as memory_service
 from backend.upstream.context import build_context
 from backend.upstream.models import GatewayError, OpenAICompatible
 from backend.upstream.settings import Personality
-from .contracts import Chat, Vision, TaskProposal
+from .contracts import Chat, RouteInfo, Vision, TaskProposal
 from .management import registry
+from .outbound import ModelTransport, ProviderTransport
+from .routing import DifficultyRouter, ModelTier, classify_difficulty
 from .trial import PREFIX, trial_chat
 
 MAX_IMAGE = 512 * 1024
@@ -51,18 +55,25 @@ def request_id(conn):
     return getattr(conn.state, "request_id", None) or uuid4().hex
 
 
-async def context(conn, owner, body, history, budget):
+async def shared_memories(conn, owner, body):
     memories = []
     memory_status = "disabled"
-    if body.share_memory:
-        from backend.eco.service import related_memories
+    if body.share_memory is True:
+        who = conn.state.principal
+        if who.kind != "user" or who.owner_id != owner or "eco" not in who.scopes:
+            raise ApiError(403, "MEMORY_PERMISSION", "当前身份不能共享该账号的记忆")
         try:
-            memories = await related_memories(conn, owner, body.text, consent=True, limit=4)
+            memories = await memory_service.related_memories(conn, owner, body.text, consent=True, limit=4)
             memory_status = "available"
         except ApiError as exc:
             if exc.status not in (503,504):
                 raise
             memory_status = "unavailable"
+    return memories, memory_status
+
+
+async def context(conn, owner, body, history, budget):
+    memories, memory_status = await shared_memories(conn, owner, body)
     try:
         messages, _ = build_context(Personality(), body.text, history, memories, budget)
     except ValueError:
@@ -70,15 +81,19 @@ async def context(conn, owner, body, history, budget):
     return messages, memory_status
 
 
-def transport(conn, profile):
+def transport(conn, profile, *, retries=1):
     # Tests may inject a restricted upstream within their own app instance.
     injected = getattr(conn.app.state, "ai_transport", None)
     if injected is not None:
         return injected
-    if profile._secret is not None:
-        from .outbound import ProviderTransport
-        return ProviderTransport(retries=1, trust_env=False)
-    return httpx.AsyncHTTPTransport(retries=1, trust_env=False)
+    adapter = ProviderTransport if profile._secret is not None else ModelTransport
+    return adapter(retries=retries, trust_env=False)
+
+
+def verify_caller(conn):
+    # A queued request or a memory read may outlive the original access token.
+    if lookup(conn.app.state.config, socket_token(conn)) != conn.state.principal:
+        raise ApiError(403, "IDENTITY_CHANGED", "身份或权限已变化，请重新授权")
 
 
 TASK_TOOL = {"type":"function","function":{"name":"suggest_task",
@@ -87,24 +102,78 @@ TASK_TOOL = {"type":"function","function":{"name":"suggest_task",
                   "required":["title"],"additionalProperties":False}}}
 
 
-async def generate(conn, owner, profile, messages, *, capability="text", probe=False, proposals=None):
+def text_ceiling(profile, messages, tool):
+    # Same bound for model ranking and reservation, including provider framing.
+    units = len(json.dumps(messages, ensure_ascii=False).encode("utf-8")) + 256
+    if tool:
+        units += len(json.dumps(tool).encode()) + 128
+    return profile.price(units, profile.max_output)
+
+
+async def routed_choices(conn, owner, body, history, capability):
+    if not body.authorized_models:
+        raise ApiError(403, "MODEL_CONSENT", "难度路由需要本轮明确授权候选模型")
+    level, reason = classify_difficulty(
+        body.text, tools=body.propose_task,
+        explicit=None if body.difficulty == "auto" else body.difficulty,
+    )
+    required = {capability}
+    if body.propose_task:
+        required.add("function_calling")
+    profiles = [
+        p for p in registry(conn).profiles.values()
+        if p.id in body.authorized_models and p.enabled and p.mode == "external"
+        and not p.id.startswith(PREFIX) and required <= p.capabilities
+        and p.difficulty_level is not None and p.difficulty_level >= level
+    ]
+    if not profiles:
+        raise ApiError(422, "MODEL_TIER", "授权清单没有符合难度和能力要求的模型")
+
+    # No upstream I/O during ranking. Use one privacy-filtered snapshot for this single call.
+    memories, status = await shared_memories(conn, owner, body)
+    prepared, tiers = {}, []
+    for profile in sorted(profiles, key=lambda p: (p.rank, p.id)):
+        try:
+            messages, _ = build_context(Personality(), body.text, history, memories, profile.context_bytes)
+        except ValueError:
+            continue
+        cost = text_ceiling(profile, messages, TASK_TOOL if body.propose_task else None)
+        tiers.append(ModelTier(profile.id, profile.difficulty_level, cost))
+        prepared[profile.id] = profile, messages
+    if not tiers:
+        raise ApiError(422, "CONTEXT_LIMIT", "消息超过候选模型的上下文预算")
+    choices = DifficultyRouter(tiers).candidates(level)
+    if body.max_cost_micro_usd is not None:
+        choices = [t for t in choices if t.cost_micro <= body.max_cost_micro_usd]
+        if not choices:
+            raise ApiError(429, "MODEL_BUDGET", "模型费用预留超过单轮上限")
+    return [
+        (*prepared[t.name], status, RouteInfo(difficulty=level, model_level=t.level,
+                                              reason=reason, reserved_micro_usd=t.cost_micro))
+        for t in choices
+    ]
+
+
+async def generate(conn, owner, profile, messages, *, capability="text", probe=False, proposals=None, route=None):
     tool = TASK_TOOL if proposals is not None else None
     if tool and "function_calling" not in profile.capabilities:
         raise ApiError(422,"MODEL_CAPABILITY","所选模型不支持待办提议")
     reg = registry(conn)
+    if reg.profiles.get(profile.id) is not profile:
+        raise ApiError(409, "CONFIG_CONFLICT", "模型配置已变化，请重新确认授权")
+    if profile.mode == "external":
+        verify_caller(conn)
     key = profile.key()  # Missing credentials do not consume the budget.
     config = {"model":profile.model,"stream":"streaming" in profile.capabilities,
+              "retry_stream_options":route is None,
               "timeout":profile.timeout,"max_output":profile.max_output,"base_url":profile.base_url}
-    # The byte bound includes message wrappers and a margin for provider framing.
-    # For vision the operator configures a ceiling for one resized image + response.
     if capability == "vision":
         ceiling = profile.media_ceiling_micro_usd
+    elif route is not None:
+        ceiling = route.reserved_micro_usd
     else:
-        units = len(json.dumps(messages,ensure_ascii=False).encode("utf-8")) + 256
-        if tool:
-            units += len(json.dumps(tool).encode()) + 128
-        ceiling = profile.price(units, profile.max_output)
-    receipt = reg.reserve(owner,profile,capability,ceiling)
+        ceiling = text_ceiling(profile, messages, tool)
+    receipt = reg.reserve(owner,profile,capability,ceiling,route=route)
     usage, status = None, "interrupted"
     try:
         if profile.mode == "test":
@@ -151,13 +220,13 @@ async def generate(conn, owner, profile, messages, *, capability="text", probe=F
         reg.settle(receipt,profile,status,usage if capability != "vision" else None)
 
 
-async def chat(conn, owner, body: Chat, emit, *, history=(), probe=False):
-    if body.model and body.model.startswith(PREFIX):
-        return await trial_chat(conn,conn.state.principal,body,emit,history,probe)
+async def chat_choices(conn, owner, body, history, capability):
+    if body.difficulty is not None:
+        for choice in await routed_choices(conn, owner, body, history, capability):
+            yield choice
+        return
     reg = registry(conn)
-    capability = "reasoning" if body.reasoning else "text"
     primary = reg.choose(capability,body.model,body.authorized_models)
-    messages, memory_status = await context(conn,owner,body,history,primary.context_bytes)
     choices = [primary]
     for candidate in body.fallback_models:
         fallback = reg.choose(capability,candidate,body.authorized_models)
@@ -165,18 +234,35 @@ async def chat(conn, owner, body: Chat, emit, *, history=(), probe=False):
             raise ApiError(403,"MODEL_FALLBACK_SCOPE","备用模型必须属于同一授权供应商及服务地址")
         if fallback.context_bytes >= primary.context_bytes and fallback.id not in {p.id for p in choices}:
             choices.append(fallback)
+    for profile in choices:
+        # A grant or expiry may change while the previous provider request is pending.
+        messages, memory_status = await context(conn, owner, body, history, primary.context_bytes)
+        yield profile, messages, memory_status, None
+
+
+async def chat(conn, owner, body: Chat, emit, *, history=(), probe=False):
+    if body.model and body.model.startswith(PREFIX):
+        return await trial_chat(conn,conn.state.principal,body,emit,history,probe)
+    capability = "reasoning" if body.reasoning else "text"
     chunks = []
-    for index, profile in enumerate(choices):
+    last_error = ApiError(422, "MODEL_TIER", "没有可用的模型")
+    async for profile, messages, memory_status, route in chat_choices(conn, owner, body, history, capability):
         proposals = [] if body.propose_task else None
         try:
-            async for part in generate(conn,owner,profile,messages,capability=capability,probe=probe,proposals=proposals):
+            async for part in generate(conn, owner, profile, messages, capability=capability,
+                                       probe=probe, proposals=proposals, route=route):
                 chunks.append(part)
                 await emit({"type":"delta","text":part,"mode":profile.mode,"model":profile.id})
-            return {**({"task_proposal":proposals[0]} if proposals else {}),"text":"".join(chunks),"mode":profile.mode,"model":profile.id,
+            return {**({"route":route.model_dump()} if route else {}),
+                    **({"task_proposal":proposals[0]} if proposals else {}),"text":"".join(chunks),"mode":profile.mode,"model":profile.id,
                     "memory_status":memory_status,"request_id":request_id(conn)}
         except ApiError as exc:
-            if chunks or exc.code not in {"MODEL_FAILURE","MODEL_TIMEOUT"} or index + 1 == len(choices):
+            # Automatic routing can try another tier only before an upstream request.
+            retryable = {"MODEL_BUDGET"} if route else {"MODEL_FAILURE","MODEL_TIMEOUT"}
+            if chunks or exc.code not in retryable:
                 raise
+            last_error = exc
+    raise last_error
 
 
 def prepare_image(raw: bytes):

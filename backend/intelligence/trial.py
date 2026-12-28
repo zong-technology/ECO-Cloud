@@ -490,7 +490,7 @@ def _record_usage(item, usage):
         usage.get(f) for f in ("prompt_tokens", "completion_tokens", "total_tokens")
     ]
     if (
-        any(type(n) != int or n <= 0 for n in (a, b, total))
+        any(type(n) is not int or n <= 0 for n in (a, b, total))
         or total != a + b
         or a > item.input_bound
         or b > item.output_bound
@@ -500,7 +500,7 @@ def _record_usage(item, usage):
     if details is not None and not isinstance(details, dict):
         raise ValueError
     reasoning_tokens = (details or {}).get("reasoning_tokens", 0)
-    if type(reasoning_tokens) != int or not 0 <= reasoning_tokens <= b:
+    if type(reasoning_tokens) is not int or not 0 <= reasoning_tokens <= b:
         fail(502, "TRIAL_USAGE", "推理用量异常，已停止")
     item.input_tokens, item.output_tokens = a, b
 

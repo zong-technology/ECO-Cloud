@@ -19,6 +19,15 @@ def docker(*args):
         raise ValueError("无法读取本机 Docker，请检查服务、上下文及权限") from e
 
 
+def local_docker():
+    # A named context takes precedence over DOCKER_HOST, even if that looks local.
+    host = os.environ.get("DOCKER_HOST")
+    if os.environ.get("DOCKER_CONTEXT") or not host:
+        host = docker("context", "inspect", "--format", "{{.Endpoints.docker.Host}}")
+    if not host.startswith("unix:///") or sys.platform != "linux":
+        raise ValueError("请在实际 Linux Docker 主机使用本地 socket 运行预检")
+
+
 def location(path):
     path = Path(path).absolute()
     while True:
@@ -62,9 +71,7 @@ def plan(root, image, *, importing=False, restored=0, files=0, store=None,
     if fresh_host:
         driver, data, size = "unknown", "/var/lib/docker", 0
     else:
-        host = os.environ.get("DOCKER_HOST") or docker("context", "inspect", "--format", "{{.Endpoints.docker.Host}}")
-        if not host.startswith("unix://") or sys.platform != "linux":
-            raise ValueError("请在实际 Linux Docker 主机使用本地 socket 运行预检")
+        local_docker()
         driver, data = docker("info", "--format", "{{.Driver}}|{{.DockerRootDir}}").split("|", 1)
         if not driver or not os.path.isabs(data):
             raise ValueError("Docker 数据目录未知")

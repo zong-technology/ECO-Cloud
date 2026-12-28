@@ -104,7 +104,8 @@ class Session:
                      share_memory=body.share_memory)
         result = await self.respond(query,history=list(self.history) if body.share_session else ())
         await self.output(tts,result["text"])
-        if body.share_session:
+        # A generated answer can quote one-turn memories. Do not cache that exchange.
+        if body.share_session and not body.share_memory:
             self.history.extend([{"role":"user","content":text[:1200]},
                                  {"role":"assistant","content":result["text"][:1200]}])
         return result

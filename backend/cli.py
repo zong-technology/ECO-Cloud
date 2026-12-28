@@ -8,7 +8,7 @@ from .common import ApiError, Config, control, init_control
 
 
 def main():
-    parser = argparse.ArgumentParser(description="ECO Cloud 本机管理员初始化")
+    parser = argparse.ArgumentParser(description="Aveia Cloud 本机管理员初始化")
     parser.add_argument("action", choices=["init-admin"])
     parser.add_argument("--username", required=True)
     args = parser.parse_args()

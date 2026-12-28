@@ -196,7 +196,7 @@ function VersionsPage({token}:{token:string}) {
   const devices=useQuery<List<Device>>('/devices',token);
   return <><Heading title="版本与迁移" icon={Server} action={reloadButton(()=>{metrics.reload();health.reload();devices.reload();})}/>
     <div className="two-col"><Panel title="软件与数据库"><Read query={metrics}>{m=><KeyVal entries={[
-      ['运行中的 ECO Cloud',m.version],['控制库 Schema',String(m.schema_version)],
+      ['运行中的 Aveia Cloud',m.version],['控制库 Schema',String(m.schema_version)],
     ]}/>}</Read><Read query={health}>{h=><KeyVal entries={[[ '网关协议',h.protocol]]}/>}</Read></Panel>
     <Panel title="设备固件"><Read query={devices}>{({items})=>items.length?<ul className="rows">{items.map(d=><li key={d.id}>
       <span className="row-icon"><Radio size={18}/></span><div><strong>{d.name}</strong><small>{d.firmware??'设备尚未上报固件版本'} · {dateTime(d.last_seen)}</small></div></li>)}</ul>

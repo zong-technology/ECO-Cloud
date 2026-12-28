@@ -54,6 +54,8 @@ async def preview_memory(value: SuggestInput, user: User):
 @router.get("/eco/memory/{record_id}", response_model=Single[MemoryDoc])
 async def get_memory(record_id: RecordId, request: Request, user: User, include_expired: bool = False):
     reply = await service.storage(request, user.owner_id, "get", {"kind": "memory", "id": record_id})
+    if not service.owned_memory(reply.get("item"), user.owner_id) or reply["item"]["id"] != record_id:
+        raise ApiError(404, "RECORD_NOT_FOUND", "未找到本人在当前范围内的记录")
     data = reply["item"]["data"]
     await service.require_project(request, user, data)
     if not include_expired and expired(data, now()):

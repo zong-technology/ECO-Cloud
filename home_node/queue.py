@@ -4,12 +4,13 @@ import json
 import os
 import sqlite3
 from contextlib import closing, contextmanager
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
 from cryptography.fernet import Fernet, InvalidToken
 
+from backend.clock import utc_now
 from .errors import StorageFault
 from .records import digest, encode, now
 
@@ -125,7 +126,7 @@ class Outbox:
                              (owner,)).fetchone()
             if not row:
                 return None
-            current = datetime.now(UTC)
+            current = utc_now()
             if self._expire_entry(db, row, current) or row["status"] == "conflict":
                 return {"status": "conflict", "queue_id": row["queue_id"]}
             if row["next_retry_at"] and datetime.fromisoformat(row["next_retry_at"]) > current:
@@ -142,7 +143,7 @@ class Outbox:
         with self.db(write=True) as db:
             row = db.execute("SELECT * FROM outbox WHERE owner=? AND queue_id=?",
                              (owner, queue_id)).fetchone()
-            current = datetime.now(UTC)
+            current = utc_now()
             if row and row["status"] in ("pending", "conflict") and self._expire_entry(db, row, current):
                 return "conflict"
             if not row or row["status"] != "pending":
@@ -166,7 +167,7 @@ class Outbox:
         return {row["status"]: row["n"] for row in rows}
 
     def expire(self):
-        cutoff = (datetime.now(UTC) - TTL).isoformat(timespec="microseconds")
+        cutoff = (utc_now() - TTL).isoformat(timespec="microseconds")
         with self.db(write=True) as db:
             # 保留顺序标记供本人决定；过期正文立即销毁。
             db.execute("""UPDATE outbox SET body=NULL,next_retry_at=NULL,code='QUEUE_EXPIRED',

@@ -15,7 +15,7 @@ offline=no
 for arg in "$@"; do
     case "$arg" in
         --bootstrap) bootstrap=yes ;;
-        --dry-run|--help|-h) simulate=yes ;;
+        --dry-run|--check|--check=*|--help|-h) simulate=yes ;;
         --offline) offline=yes ;;
     esac
 done

@@ -5,16 +5,18 @@ import os
 import re
 import sqlite3
 from contextlib import closing
-from datetime import UTC, datetime
 from decimal import Decimal, ROUND_CEILING
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 from uuid import uuid4
 
+import httpx
 from pydantic import PrivateAttr, SecretStr, BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from backend.clock import utc_now
 from backend.common import ApiError
+from .contracts import Level
 
 Capability = Literal["text", "reasoning", "vision", "audio_input", "audio_output",
                      "embedding", "function_calling", "streaming", "structured_output"]
@@ -43,6 +45,7 @@ class Profile(BaseModel):
     tts_voice: str = Field(default="alloy", min_length=1, max_length=48)
     output_rate: int = Field(default=24000, ge=8000, le=48000)
     rank: int = Field(default=100, ge=0, le=999)
+    difficulty_level: Level | None = None
 
     @model_validator(mode="after")
     def validate_origin(self):
@@ -70,8 +73,24 @@ class Profile(BaseModel):
     def mode(self):
         return "test" if self.adapter == "test" else "external"
 
+    def endpoint_host(self) -> str:
+        """Check writes and legacy entries before using credentials, without DNS."""
+        try:
+            parts = urlsplit(self.base_url)
+            url = httpx.URL(self.base_url)
+            host = url.raw_host.decode("ascii").removesuffix(".").lower()
+            if (parts.username is not None or parts.netloc.endswith(":")
+                    or "%" in parts.netloc or "?" in self.base_url or "#" in self.base_url
+                    or not host or host.endswith(".") or parts.port == 0):
+                raise ValueError
+        except (httpx.InvalidURL, ValueError):
+            raise ApiError(422, "MODEL_URL", "请核对模型服务地址") from None
+        return host
+
     def key(self):
-        if self.key_env == "ECO_TEST_API_KEY" or urlsplit(self.base_url).hostname == "api.ccmax.lol":
+        if self.adapter == "test":
+            return ""
+        if self.key_env == "ECO_TEST_API_KEY" or self.endpoint_host() == "api.ccmax.lol":
             raise ApiError(403,"TRIAL_REQUIRED","该接口仅允许使用服务器限额联调入口")
         if self._secret is not None:
             return self._secret.get_secret_value()
@@ -86,6 +105,7 @@ class Profile(BaseModel):
 
     def public(self):
         return {"id": self.id, "provider": self.provider, "model": self.model,
+                "difficulty_level": self.difficulty_level,
                 "capabilities": sorted(self.capabilities), "mode": self.mode, "enabled": self.enabled}
 
 
@@ -127,6 +147,10 @@ class Registry:
                     charged INTEGER, input_tokens INTEGER, output_tokens INTEGER, cost_kind TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS model_calls_window ON model_calls(started);
+                CREATE TABLE IF NOT EXISTS model_routes(
+                    receipt TEXT PRIMARY KEY REFERENCES model_calls(id),
+                    difficulty INTEGER NOT NULL, model_level INTEGER NOT NULL, reason TEXT NOT NULL
+                );
                 """)
         self.db.chmod(0o600)
 
@@ -167,8 +191,8 @@ class Registry:
             raise ApiError(403,"MODEL_CONSENT","本轮需要授权将相应内容发送至所选模型")
         return profile
 
-    def reserve(self, owner, profile, capability, ceiling):
-        now = datetime.now(UTC)
+    def reserve(self, owner, profile, capability, ceiling, *, route=None):
+        now = utc_now()
         today, month = now.strftime("%Y-%m-%d"), now.strftime("%Y-%m-01")
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
@@ -179,10 +203,14 @@ class Registry:
             receipt = uuid4().hex
             db.execute("INSERT INTO model_calls VALUES(?,?,?,?,?,'pending',?,NULL,NULL,NULL,'reserved')",
                        (receipt,owner,profile.id,capability,now.isoformat(),ceiling))
+            if route is not None:
+                db.execute("INSERT INTO model_routes VALUES(?,?,?,?)",
+                           (receipt, route.difficulty, route.model_level, route.reason))
         return receipt
 
     def settle(self, receipt, profile, status, usage=None):
-        tokens = usage if usage and None not in usage else (None,None)
+        # Partial stream usage cannot release the reservation of an unfinished call.
+        tokens = usage if status == "succeeded" and usage and None not in usage else (None,None)
         known = tokens[0] is not None
         charge = profile.price(*tokens) if known else None
         with closing(self.connect()) as db:

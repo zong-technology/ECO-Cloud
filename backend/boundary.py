@@ -100,6 +100,7 @@ class Boundary:
         path = scope["path"]
         auth_route = path in {
             "/api/v1/auth",
+            "/api/v1/auth/refresh",
             "/api/v1/devices/pair",
             "/api/v1/devices/pair/approve",
         }
@@ -129,11 +130,12 @@ class Boundary:
                 if not path.startswith("/assets/"):
                     h.append((b"cache-control", b"no-store"))
                 message = dict(message, headers=h)
-                if status < 400 and (
+                invalidates_sessions = status < 400 and (
                     path.endswith(("/rotate", "/logout"))
                     or path.startswith("/api/v1/users/")
                     or scope["method"] == "DELETE"
-                ):
+                )
+                if invalidates_sessions or scope["state"].get("session_changed"):
                     metrics.epoch += 1
             await send(message)
 

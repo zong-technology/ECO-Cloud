@@ -1,4 +1,16 @@
-# 当前开发状态
+# Aveia Cloud 当前开发状态
+
+## 2026-12-28 · P0 本地交接
+
+[项目状态与待推队列](docs/PROJECT_STATE.md) · [验收表](docs/ACCEPTANCE.md) · [下一步](docs/NEXT.md)
+
+`89279df` 之后的网关与身份增量已纳入锁定头 `a969617`（183 项）。改名和打包至 `10b4422`，独立 workflow 至 `3ca0306`。Linux 本地 191/191，含分支 84.78%。未签名的 `aveia-cloud-1.0.0-rc.2.tar.gz` 已产出，解包回环通过。Docker 调度为模拟，托管 CI 未触发，生产放行及新包实机验收 BLOCKED。旧包、旧提交的验证结果只对应原版本。
+
+## 历史记录 · Cloud 第二批
+
+以 cd00d9e 为基线。c46df59 收紧检索与当轮记忆授权，26f0bde 增加工程检查、UTC 处理与打包过滤。[隔离实测](docs/evidence/p0-core/cloud-next.md) 从 134 过、0 失败、5 跳过到 151 过、0 失败、0 跳过。覆盖率 84%。PostgreSQL 16.2 与 .NET 8 Reader 均为本地实测。模型仅用模拟传输和离线夹具。
+
+CI 工作流单独本地保全，未推送。GitHub 运行与 Dependabot PR 待验。Windows、飞牛、公网和跨版本实机回退 BLOCKED，DeskBox 现场交互仍为 FAIL。没有新发行物，未放行。见 [NEXT](docs/NEXT.md)。下文为历史记录。
 
 ## Cloud 整合第一批 · 未发布
 

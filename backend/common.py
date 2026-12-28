@@ -4,18 +4,19 @@ import os
 import sqlite3
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict
+
+from backend.clock import utc_now
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = (ROOT / "VERSION").read_text().strip()
 
 
 def now() -> str:
-    return datetime.now(UTC).isoformat(timespec="milliseconds")
+    return utc_now().isoformat(timespec="milliseconds")
 
 
 class ApiError(Exception):
@@ -89,6 +90,7 @@ def init_control(config):
         db.executescript((ROOT / "database/migrations/device_telemetry_001.sql").read_text())
         db.executescript((ROOT / "database/migrations/deskbox_backup_001.sql").read_text())
         db.executescript((ROOT / "database/migrations/deskbox_worker_001.sql").read_text())
+        db.executescript((ROOT / "database/migrations/session_refresh_001.sql").read_text())
     if os.name == "posix":
         (config.data_dir / "control.sqlite3").chmod(0o600)
 

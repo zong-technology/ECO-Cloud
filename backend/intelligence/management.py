@@ -122,7 +122,7 @@ def read_settings(request: Request, user: Principal = Depends(admin)):
 @router.put("/api/v1/models/config", response_model=Settings)
 def update_settings(body: Change, request: Request, user: Principal = Depends(admin)):
     entry = body.profile
-    if urlsplit(entry.base_url).hostname=="api.ccmax.lol" or entry.id.startswith("trial."):
+    if entry.endpoint_host() == "api.ccmax.lol" or entry.id.startswith("trial."):
         raise ApiError(422,"TRIAL_REQUIRED","该来源和编号仅可使用限额联调入口，请勿粘贴临时密钥")
     with guard:
         vault = open_vault()

@@ -1,5 +1,5 @@
 """ECO v1 routes share these models with the node's transactional patch validator."""
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 from typing import Annotated, Generic, Literal, TypeVar
 
 from pydantic import (
@@ -7,6 +7,7 @@ from pydantic import (
     field_validator, model_validator,
 )
 
+from backend.clock import utc_now
 from backend.upstream.memory_text import normalized
 from backend.upstream.settings import Input, TaskReminderDetails
 
@@ -181,4 +182,4 @@ class Deleted(BaseModel):
 
 
 def now() -> datetime:
-    return datetime.now(UTC)
+    return utc_now()

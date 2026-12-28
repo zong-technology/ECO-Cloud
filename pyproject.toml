@@ -1,9 +1,9 @@
 [tool.ruff]
 target-version = "py312"
-include = ["backend/**/*.py", "home_node/**/*.py", "tests/test_*.py"]
+include = ["backend/**/*.py", "home_node/**/*.py", "tests/test_*.py", "tests/offline/*.py"]
 
 [tool.ruff.lint]
-select = ["E4", "E9", "F"]
+select = ["E4", "E7", "E9", "F"]
 
 [tool.coverage.run]
 branch = true

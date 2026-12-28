@@ -1,4 +1,4 @@
-# 飞牛 fnOS 家庭节点
+# Aveia Cloud 飞牛 fnOS 家庭节点
 
 在新的项目目录运行独立 Compose 项目。旧测试容器、挂载、域名和 Home Assistant 继续由其原有目录维护。确认飞牛允许当前用户运行 Docker 且数据目录有足够配额。可先在另一台 Linux 机器完成整套验证。
 

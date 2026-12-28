@@ -6,7 +6,7 @@ export const nav:Record<Product,NavEntry[]> = {
   deskbox:[['home','工程驾驶舱',LayoutDashboard],['projects','项目工作区',Layers3],['workbench','智能桌面',PanelsTopLeft],['files','工程文件',Files],['tasks','任务及事件',ClipboardList],['plc','PLC Studio',Cpu],['dcs','DCS Studio',Workflow],['tags','Tag Studio',Tags],['instruments','仪表管理',Gauge],['validation','工程验证',ClipboardCheck],['assistant','AI 工程助手',Compass],['mcp','MCP 及系统设置',SlidersHorizontal]],
   admin:[['home','运行概览',Activity],['system','服务器指标',Server],['nodes','家庭节点与设备',Network],['users','用户与权限',Users],['models','模型与用量',Waves],['logs','服务审计',ScrollText],['backup','备份与恢复',DatabaseBackup],['versions','版本与迁移',CodeXml]]
 };
-export const productTitle:Record<Product,string>={eco:'ECO 生活助手',deskbox:'DeskBox 工程工作台',admin:'Cloud 运维管理'};
+export const productTitle:Record<Product,string>={eco:'ECO 生活助手',deskbox:'DeskBox 工程工作台',admin:'Aveia Cloud 运维管理'};
 export function locationRoute() {
   const first=location.pathname.split('/').filter(Boolean)[0]; const product:Product=first==='deskbox'||first==='admin'?first:'eco';
   const requested=location.hash.slice(1).split('?')[0];

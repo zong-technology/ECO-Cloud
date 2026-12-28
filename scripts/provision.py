@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""面向新服务器的中文部署与模型配置入口。"""
+"""Aveia Cloud 面向新服务器的中文部署与模型配置入口。"""
 import argparse
 from decimal import Decimal, InvalidOperation
 import getpass
@@ -16,8 +16,10 @@ from urllib.parse import urlsplit
 
 sys.dont_write_bytecode = True
 
+import preflight  # noqa: E402
 from backup_core import OpsError, encoded, private_write, separate
-from ops import parse_config, Instance, MODEL_CATALOG, ROOT, config_values, lock, recover
+from ops import (parse_config, Instance, MODEL_CATALOG, ROOT, config_values, lock, published_ports,
+                 recover, verify_portable)
 from release import verify_release
 
 DOMAIN_KEYS = ("ECO_DOMAIN", "DESKBOX_DOMAIN", "API_DOMAIN", "DEVICE_DOMAIN", "ADMIN_DOMAIN")
@@ -120,14 +122,13 @@ def validate_settings(mode, settings):
     elif mode == "nas":
         config["HOME_NODE_URL"] = nas_url(config.get("HOME_NODE_URL", ""))
 
-    if mode=="standalone" and config.get("ECO_BIND","127.0.0.1") != "127.0.0.1":
+    if mode == "standalone" and config.get("ECO_BIND", "127.0.0.1") != "127.0.0.1":
         raise OpsError("单机向导仅开放 127.0.0.1，外部访问请使用 SSH 隧道或公网 HTTPS 模式")
-    ports = {"ECO_PORT": 8780}
-    if mode == "cloud":
-        ports.update(ECO_HTTP_PORT=80, ECO_HTTPS_PORT=443)
     values = set()
-    for key, fallback in ports.items():
-        val = str(config.get(key, fallback))
+    # Instance also parses ECO_PORT from a NAS env file, though nothing is published.
+    ports = [("ECO_PORT", None, config.get("ECO_PORT", "8780"))] if mode == "nas" else published_ports(mode, config)
+    for key, _, port in ports:
+        val = str(port)
         if not val.isascii() or not val.isdecimal() or len(val) > 5 or not 1 <= int(val) <= 65535:
             raise OpsError(f"{key} 需要 1 到 65535 之间的端口")
         if int(val) in values:
@@ -176,17 +177,65 @@ def show_endpoints(mode, settings):
 
 
 def engine_ready():
-    if sys.platform != "linux" or os.uname().machine != "x86_64":
-        raise OpsError("发行版一键容器部署支持 Linux x86_64")
+    preflight.platform()
+    preflight.compose_version()
     try:
-        result = subprocess.run(["docker", "compose", "version", "--short"], check=True,
-                                capture_output=True, text=True)
-        version = re.match(r"v?(\d+)\.(\d+)", result.stdout.strip())
-        if not version or tuple(map(int, version.groups())) < (2, 24):
-            raise OpsError("Docker Compose 需要 v2.24 或更新版本")
         subprocess.run(["docker", "info"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except (FileNotFoundError, subprocess.CalledProcessError):
         raise OpsError("Docker 或 Compose 不可用。新服务器可使用 --bootstrap") from None
+
+
+def validate_options(args):
+    if args.local_data and (args.mode != "cloud" or args.env_file):
+        raise OpsError("--local-data 用于由向导生成的 cloud 模式，配置文件可直接填写 ECO_CLOUD_STORAGE_MODE")
+    if args.username is not None and not 1 <= len(args.username.strip()) <= 80:
+        raise OpsError("管理员名须为 1 到 80 个字符")
+
+
+def check_deployment(args):
+    if not args.portable or args.release or args.public_key:
+        raise OpsError("--check 仅适用于已解包的便携源码包")
+    if args.dry_run:
+        raise OpsError("--check 与 --dry-run 请分开使用")
+    args.mode = args.mode or "cloud"
+    checks = {}
+
+    def inspect(name, action, *params, private=False):
+        try:
+            detail = action(*params)
+        except OpsError as error:
+            checks[name] = {"ok": False, "error": str(error)}
+        except (OSError, ValueError):
+            checks[name] = {"ok": False, "error": "请检查文件内容、目录与访问权限"}
+        else:
+            checks[name] = {"ok": True}
+            if not private:
+                checks[name]["detail"] = detail
+            return detail
+
+    def configuration():
+        validate_options(args)
+        if args.env_file and (args.env_file.is_symlink() or not args.env_file.is_file()
+                              or args.env_file.stat().st_size > 256 * 1024):
+            raise OpsError("请提供不超过 256 KiB 的普通配置文件")
+        if args.node_token_file:
+            token = config_bytes(args.node_token_file, private=True).strip()
+            if args.mode != "nas" or not re.fullmatch(rb"[A-Za-z0-9_-]{20,256}", token):
+                raise OpsError("请仅在 NAS 模式提供有效的节点令牌文件")
+        return settings_for(args, False)
+
+    if inspect("platform", preflight.platform):
+        inspect("package", preflight.package)
+    target = inspect("directory", preflight.destination, args.instance)
+    settings = inspect("configuration", configuration, private=True)
+    if settings is not None:
+        inspect("ports", preflight.ports, args.mode, settings)
+    if args.check == "full" and target:
+        if inspect("docker_capacity", preflight.docker_space, args.instance, args.mode):
+            inspect("compose", preflight.compose_version)
+    ok = all(item["ok"] for item in checks.values())
+    print(json.dumps({"ok": ok, "scope": args.check, "mode": args.mode, "checks": checks}, ensure_ascii=False))
+    return ok
 
 
 def run_ops(action, instance, extra=()):
@@ -199,13 +248,23 @@ def deploy(args):
     interactive = sys.stdin.isatty()
     old = args.instance / "instance.json"
     existing = Instance(args.instance) if old.is_file() else None
+    if args.portable:
+        if args.release or args.public_key:
+            raise OpsError("便携包不能使用签名发行参数")
+        separate(args.instance, ROOT)
+        commit, _ = verify_portable(ROOT)
+        if existing and existing.state["commit"] != commit:
+            raise OpsError("实例已安装其他提交，请使用新的实例目录或签名升级包")
+        print(f"Aveia Cloud 便携源码包 {commit} 已核对 SHA-256。此包未签名。")
     if args.mode is None and existing is None and interactive and not args.dry_run:
         args.mode, args.local_data = ask_mode()
     args.mode = args.mode or (existing.mode if existing else "cloud")
-    if args.local_data and (args.mode != "cloud" or args.env_file):
-        raise OpsError("--local-data 用于由向导生成的 cloud 模式，配置文件可直接填写 ECO_CLOUD_STORAGE_MODE")
+    validate_options(args)
     if args.dry_run and not (args.env_file or args.domain or args.node_url or existing):
-        print("预览。读取配置 → 核对签名和镜像 → 安装实例 → 启动 → 探测健康。")
+        if args.portable:
+            print("预览。使用包内源码构建镜像 → 安装实例 → 启动 → 探测健康。")
+        else:
+            print("预览。读取配置 → 核对签名和镜像 → 安装实例 → 启动 → 探测健康。")
         print("可在交互模式填写域名和证书邮箱，或提供 --domain/--tls-email、--node-url 或 --env-file。")
         return
     if existing:
@@ -222,9 +281,7 @@ def deploy(args):
         print(f"预览 · {args.mode} · {args.instance}")
         show_endpoints(args.mode, settings)
         return
-    if args.username is not None and not 1 <= len(args.username.strip()) <= 80:
-        raise OpsError("管理员名须为 1 到 80 个字符")
-    if args.release is None and not (ROOT / ".git").exists():
+    if not args.portable and args.release is None and not (ROOT / ".git").exists():
         raise OpsError("从发行包部署时请在已解包目录运行 ./deploy.sh，或显式传入 --release")
     if args.release and not args.public_key:
         raise OpsError("请通过 --public-key 提供独立保存的验签公钥")
@@ -261,6 +318,8 @@ def deploy(args):
         if args.release:
             extra += ["--release", args.release, "--public-key", args.public_key, "--channel", release["channel"],
                       "--version", release["application_version"]]
+        if args.portable:
+            extra.append("--portable")
         if token_file:
             extra += ["--node-token-file", token_file]
         if args.offline:
@@ -423,7 +482,8 @@ def models(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
-    first = actions.add_parser("deploy", help="验证、安装、启动、健康检查")
+    first = actions.add_parser("deploy", description="Aveia Cloud 部署向导", help="验证、安装、启动、健康检查",
+                               allow_abbrev=False)
     edit = actions.add_parser("models", help="配置模型和预算")
     for sub in (first, edit):
         sub.add_argument("--instance", type=Path, default=Path(os.environ.get("ECO_INSTANCE", "/opt/eco-cloud")))
@@ -431,6 +491,9 @@ def main():
                          help="部署使用普通服务器配置，模型导入使用私有密钥环境文件")
         sub.add_argument("--dry-run", action="store_true")
     first.add_argument("--mode", choices=("cloud", "standalone", "nas"))
+    first.add_argument("--check", nargs="?", choices=("full", "host"), const="full",
+                       help="便携包新实例只读自检，host 跳过 Docker，默认 full。不会安装依赖或启动服务")
+    first.add_argument("--portable", action="store_true", help="从已核对的便携源码包安装")
     first.add_argument("--release", type=Path, default=os.getenv("ECO_RELEASE_DIR"))
     first.add_argument("--public-key", type=Path)
     first.add_argument("--domain", help="单域名公网入口")
@@ -443,8 +506,10 @@ def main():
     first.add_argument("--offline", action="store_true")
     edit.add_argument("--file", type=Path, help="导入一份模型目录 JSON")
     args = parser.parse_args()
-    args.instance = args.instance.resolve()
     try:
+        if args.action == "deploy" and args.check:
+            parser.exit(0 if check_deployment(args) else 1)
+        args.instance = args.instance.resolve()
         (deploy if args.action == "deploy" else models)(args)
     except subprocess.CalledProcessError:
         parser.exit(1, "操作失败。请按上方提示检查配置、服务和实例日志。\n")

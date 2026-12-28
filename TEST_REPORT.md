@@ -1,4 +1,8 @@
-# 本地实测记录
+# Aveia Cloud 本地实测记录
+
+2026-12-28 交接头 `3ca0306`，Linux 191/191，含分支 84.78%。[当前测试范围与证据等级](docs/PROJECT_STATE.md) · [验收表](docs/ACCEPTANCE.md)
+
+## 历史版本实测记录
 
 上游 ECO 使用锁定环境在 Linux 通过 42 项测试。Cloud 验收命令如下。
 
